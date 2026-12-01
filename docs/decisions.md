@@ -1,0 +1,22 @@
+# Decisions
+
+One short entry each. Add new ones at the end.
+
+- **2026-12-01 · Match + OfficialRequest in one transaction.** Accepting a like creates both
+  (origin = MATCH, sentBy = SYSTEM). Architecture doc and schema win over Workshop 2 mockup 08.
+- **2026-12-01 · Client: Expo app shown via Expo web export.** Easiest to demo in a browser.
+  Workshop 2 section 1.1 ("responsive web application") is ignored.
+- **2026-12-01 · Visibility weights are multipliers, not percentages.** Seed v1 = 1.00 / 15.00 / 2.00
+  (PLAN_RELEASES). Workshop 2 mockup 17 (60/25/15) is obsolete.
+- **2026-12-01 · Add `title`, `areaM2`, `floor` to `Property`.** Nullable, via migration.
+  Shown in the mockups but missing from the schema.
+- **2026-12-01 · Expo web setup needs pnpm hoisting.** `.npmrc` with `node-linker=hoisted`
+  (expo-router 4.0.22 requires `query-string` without declaring it), plus direct deps
+  `react-dom`, `react-native-web`, `@babel/runtime` and `query-string` in
+  `apps/mobile-public`, and `"web"` in its `app.json` `platforms`. No framework changes.
+
+## Pending
+
+- Scope: reduced prototype or the 5 releases of PLAN_RELEASES. This also decides zones
+  (neighborhood text vs PostGIS), verification (manual vs Gmail/KYC), chat (polling vs Socket.IO)
+  and who is notified on Match.
