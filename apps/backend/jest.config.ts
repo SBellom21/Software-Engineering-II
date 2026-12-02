@@ -7,7 +7,7 @@ const config: Config = {
   transform: {
     '^.+\\.(t|j)s$': 'ts-jest',
   },
-  collectCoverageFrom: ['modules/scoring/domain/**/*.ts'],
+  collectCoverageFrom: ['modules/scoring/domain/**/*.ts', 'modules/interactions/domain/**/*.ts'],
   coverageDirectory: '../coverage',
   coverageThreshold: {
     global: {},
@@ -16,6 +16,12 @@ const config: Config = {
       branches: 80,
       functions: 85,
       lines: 85,
+    },
+    './src/modules/interactions/domain/': {
+      statements: 80,
+      branches: 80,
+      functions: 80,
+      lines: 80,
     },
   },
   testEnvironment: 'node',
