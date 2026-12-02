@@ -124,7 +124,8 @@ screenshot blocking, geospatial zones, data-deletion flow, scale/availability ta
 - Change only what the task requires; mention unrelated issues, do not fix them.
 - Domain logic needs unit tests (≥80% coverage on domain code). Rules above need tests,
   especially like decision immutability and the accept transaction.
-- Work on a feature branch, small commits.
+- Work directly on `desarrollo-backend-1.0`, one small commit per deliverable, with lint,
+  typecheck and tests passing before each commit. No feature branches.
 
 ## Verify before finishing
 `pnpm lint` → `pnpm typecheck` → `pnpm test` (all must pass; backend scoring coverage gate ≥80%).
