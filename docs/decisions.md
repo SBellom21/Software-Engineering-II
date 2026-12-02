@@ -20,3 +20,7 @@ One short entry each. Add new ones at the end.
 - Scope: reduced prototype or the 5 releases of PLAN_RELEASES. This also decides zones
   (neighborhood text vs PostGIS), verification (manual vs Gmail/KYC), chat (polling vs Socket.IO)
   and who is notified on Match.
+- Index `uq_official_requests_active` (one ACTIVE official request per tenant+property): when the
+  `origin=SEARCH` endpoint is implemented, `decide()` must handle the collision with this index
+  (P2002) and define whether the previous request is CLOSED or the API answers 409. The swipe feed
+  currently hides properties that already have an ACTIVE request for the tenant.
