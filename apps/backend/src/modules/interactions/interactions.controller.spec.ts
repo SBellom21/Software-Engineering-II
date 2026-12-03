@@ -1,5 +1,7 @@
 import { HttpException, UnauthorizedException } from '@nestjs/common';
-import { DecisionSchema, IdParamSchema, SwipeSchema } from '@arriendos/api-types';
+import { Reflector } from '@nestjs/core';
+import { DecisionSchema, IdParamSchema, SwipeSchema, UserRole } from '@arriendos/api-types';
+import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../auth';
 import { XUserIdGuard } from './auth/x-user-id.guard';
 import { ZodValidationPipe } from './zod-validation.pipe';
 import { InteractionsController } from './interactions.controller';
@@ -149,11 +151,109 @@ describe('XUserIdGuard (auth temporal)', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('NO se activa en producción (TODO: reemplazar por JwtAuthGuard)', async () => {
+  it('NO se activa en producción (auth temporal fuera de servicio)', async () => {
     process.env.NODE_ENV = 'production';
     await expect(
       guard.canActivate(makeContext({ 'x-user-id': '20' })),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('JwtAuthGuard + @Roles en los endpoints de interactions', () => {
+  const reflector = new Reflector();
+  const rolesGuard = new RolesGuard(reflector);
+
+  const TENANT: AuthUserLike = {
+    id: '20',
+    role: UserRole.TENANT,
+    status: 'ACTIVE',
+    verified: false,
+    profileScore: 80,
+  };
+  const LANDLORD: AuthUserLike = {
+    id: '30',
+    role: UserRole.LANDLORD,
+    status: 'ACTIVE',
+    verified: true,
+    profileScore: null,
+  };
+
+  type AuthUserLike = {
+    id: string;
+    role: UserRole;
+    status: string;
+    verified: boolean;
+    profileScore: number | null;
+  };
+
+  const contextFor = (handler: (...args: never[]) => unknown, user?: AuthUserLike) =>
+    ({
+      getHandler: () => handler,
+      getClass: () => InteractionsController,
+      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    }) as never;
+
+  const runRoles = (method: keyof InteractionsController, user?: AuthUserLike) =>
+    rolesGuard.canActivate(
+      contextFor(
+        InteractionsController.prototype[method] as (...args: never[]) => unknown,
+        user,
+      ),
+    );
+
+  it('el controller usa JwtAuthGuard y RolesGuard (ya no x-user-id)', () => {
+    const guards = Reflect.getMetadata('__guards__', InteractionsController) as unknown[];
+    expect(guards).toEqual(expect.arrayContaining([JwtAuthGuard, RolesGuard]));
+    expect(guards).not.toContain(XUserIdGuard);
+  });
+
+  it('swipe exige TENANT: LANDLORD recibe 403 AUTH_ROLE_FORBIDDEN', () => {
+    expect(runRoles('swipe', TENANT)).toBe(true);
+    try {
+      runRoles('swipe', LANDLORD);
+      throw new Error('esperaba 403');
+    } catch (error) {
+      expect((error as HttpException).getStatus()).toBe(403);
+      expect((error as HttpException).getResponse()).toMatchObject({
+        code: 'AUTH_ROLE_FORBIDDEN',
+      });
+    }
+  });
+
+  it('bandeja y decisión exigen LANDLORD: TENANT recibe 403', () => {
+    expect(runRoles('landlordLikes', LANDLORD)).toBe(true);
+    expect(runRoles('decide', LANDLORD)).toBe(true);
+    for (const method of ['landlordLikes', 'decide'] as const) {
+      try {
+        runRoles(method, TENANT);
+        throw new Error('esperaba 403');
+      } catch (error) {
+        expect((error as HttpException).getStatus()).toBe(403);
+        expect((error as HttpException).getResponse()).toMatchObject({
+          code: 'AUTH_ROLE_FORBIDDEN',
+        });
+      }
+    }
+  });
+
+  it('el historial es de TENANT', () => {
+    expect(runRoles('myInteractions', TENANT)).toBe(true);
+    expect(() => runRoles('myInteractions', LANDLORD)).toThrow(HttpException);
+  });
+
+  it('los decoradores @Roles declaran el rol esperado en cada endpoint', () => {
+    expect(reflector.get(ROLES_KEY, InteractionsController.prototype.swipe)).toEqual([
+      UserRole.TENANT,
+    ]);
+    expect(
+      reflector.get(ROLES_KEY, InteractionsController.prototype.landlordLikes),
+    ).toEqual([UserRole.LANDLORD]);
+    expect(reflector.get(ROLES_KEY, InteractionsController.prototype.decide)).toEqual([
+      UserRole.LANDLORD,
+    ]);
+    expect(
+      reflector.get(ROLES_KEY, InteractionsController.prototype.myInteractions),
+    ).toEqual([UserRole.TENANT]);
   });
 });

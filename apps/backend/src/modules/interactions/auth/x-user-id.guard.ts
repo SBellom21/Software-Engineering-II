@@ -16,9 +16,9 @@ export interface AuthUser {
 }
 
 /**
- * Auth TEMPORAL para desarrollar mientras no existe JwtAuthGuard.
- * Lee el header x-user-id, carga el usuario y lo deja en la request.
- * TODO: reemplazar por JwtAuthGuard + @CurrentUser reales cuando exista auth.
+ * Auth TEMPORAL, hoy solo la usa el módulo properties (fuera del alcance de
+ * auth real). Lee el header x-user-id, carga el usuario y lo deja en la request.
+ * Interactions ya usa JwtAuthGuard + @Roles (mismo contrato AuthUser).
  * Solo se activa fuera de producción.
  */
 @Injectable()

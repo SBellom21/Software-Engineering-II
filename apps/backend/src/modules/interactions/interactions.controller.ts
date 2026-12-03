@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import {
-  ApiHeader,
+  ApiBearerAuth,
   ApiOperation,
   ApiParam,
   ApiTags,
@@ -11,26 +11,25 @@ import {
   IdParamSchema,
   SwipeDto,
   SwipeSchema,
+  UserRole,
 } from '@arriendos/api-types';
+import { JwtAuthGuard, Roles, RolesGuard } from '../auth';
 import { CurrentUser } from './auth/current-user.decorator';
-import { AuthUser, XUserIdGuard } from './auth/x-user-id.guard';
+import type { AuthUser } from './auth/x-user-id.guard';
 import { InteractionsService } from './interactions.service';
 import { ZodValidationPipe } from './zod-validation.pipe';
 
 const idParam = new ZodValidationPipe(IdParamSchema);
 
 @ApiTags('Interactions')
+@ApiBearerAuth()
 @Controller()
-@UseGuards(XUserIdGuard)
-@ApiHeader({
-  name: 'x-user-id',
-  required: true,
-  description: 'Auth temporal (stub). TODO: sustituir por Bearer/JwtAuthGuard.',
-})
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class InteractionsController {
   constructor(private readonly interactions: InteractionsService) {}
 
   @Post('properties/:id/swipe')
+  @Roles(UserRole.TENANT)
   @ApiOperation({ summary: 'Swipe RIGHT (like, BR-09/BR-10) o LEFT (pass silencioso)' })
   @ApiParam({ name: 'id', description: 'Id de la propiedad (string numérico)' })
   async swipe(
@@ -47,6 +46,7 @@ export class InteractionsController {
   }
 
   @Get('landlord/properties/:id/likes')
+  @Roles(UserRole.LANDLORD)
   @ApiOperation({ summary: 'Bandeja de likes PENDING ordenada por visibility score (BR-11)' })
   @ApiParam({ name: 'id', description: 'Id de la propiedad (string numérico)' })
   async landlordLikes(@CurrentUser() user: AuthUser, @Param('id', idParam) propertyId: string) {
@@ -54,6 +54,7 @@ export class InteractionsController {
   }
 
   @Post('landlord/likes/:likeId/decision')
+  @Roles(UserRole.LANDLORD)
   @ApiOperation({ summary: 'Aceptar/rechazar un like (BR-12; transacción Match + Request)' })
   @ApiParam({ name: 'likeId', description: 'Id del like (string numérico)' })
   async decide(
@@ -69,6 +70,7 @@ export class InteractionsController {
   }
 
   @Get('users/me/interactions')
+  @Roles(UserRole.TENANT)
   @ApiOperation({ summary: 'Historial propio del tenant; REJECTED siempre como PENDING (BR-13/BR-20)' })
   async myInteractions(@CurrentUser() user: AuthUser) {
     return this.interactions.myHistory(user.id);
