@@ -17,6 +17,9 @@ One short entry each. Add new ones at the end.
 
 ## Pending
 
+- Own-property exclusion in the swipe feed compares user ids. A person with two accounts
+  (BR01, one per role) would see their own property in the feed of their tenant account.
+  Edge case, does not affect the demo.
 - Scope: reduced prototype or the 5 releases of PLAN_RELEASES. This also decides zones
   (neighborhood text vs PostGIS), verification (manual vs Gmail/KYC), chat (polling vs Socket.IO)
   and who is notified on Match.
