@@ -70,8 +70,10 @@ export class InteractionsController {
   }
 
   @Get('users/me/interactions')
-  @Roles(UserRole.TENANT)
-  @ApiOperation({ summary: 'Historial propio del tenant; REJECTED siempre como PENDING (BR-13/BR-20)' })
+  @ApiOperation({
+    summary:
+      'Historial propio de cualquier usuario autenticado (sin @Roles); REJECTED siempre como PENDING (BR-13/BR-20)',
+  })
   async myInteractions(@CurrentUser() user: AuthUser) {
     return this.interactions.myHistory(user.id);
   }

@@ -1,6 +1,12 @@
 import { HttpException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { DecisionSchema, IdParamSchema, SwipeSchema, UserRole } from '@arriendos/api-types';
+import {
+  DecisionSchema,
+  IdParamSchema,
+  SwipeSchema,
+  UserRole,
+  UserStatus,
+} from '@arriendos/api-types';
 import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../auth';
 import { XUserIdGuard } from './auth/x-user-id.guard';
 import { ZodValidationPipe } from './zod-validation.pipe';
@@ -63,6 +69,22 @@ describe('InteractionsController', () => {
   it('el historial usa el id del usuario autenticado', async () => {
     await controller.myInteractions(user as any);
     expect(service.myHistory).toHaveBeenCalledWith('20');
+  });
+
+  it('un LANDLORD recibe el historial con listas vacías (200, sin @Roles)', async () => {
+    service.myHistory.mockResolvedValue({ likes: [], interactions: [] });
+    const landlord = {
+      id: '30',
+      role: UserRole.LANDLORD,
+      status: UserStatus.ACTIVE,
+      verified: true,
+      profileScore: null,
+    };
+
+    const result = await controller.myInteractions(landlord);
+
+    expect(result).toEqual({ likes: [], interactions: [] });
+    expect(service.myHistory).toHaveBeenCalledWith('30');
   });
 });
 
@@ -237,9 +259,9 @@ describe('JwtAuthGuard + @Roles en los endpoints de interactions', () => {
     }
   });
 
-  it('el historial es de TENANT', () => {
+  it('el historial lo puede leer cualquier usuario autenticado (sin @Roles)', () => {
     expect(runRoles('myInteractions', TENANT)).toBe(true);
-    expect(() => runRoles('myInteractions', LANDLORD)).toThrow(HttpException);
+    expect(runRoles('myInteractions', LANDLORD)).toBe(true);
   });
 
   it('los decoradores @Roles declaran el rol esperado en cada endpoint', () => {
@@ -252,8 +274,7 @@ describe('JwtAuthGuard + @Roles en los endpoints de interactions', () => {
     expect(reflector.get(ROLES_KEY, InteractionsController.prototype.decide)).toEqual([
       UserRole.LANDLORD,
     ]);
-    expect(
-      reflector.get(ROLES_KEY, InteractionsController.prototype.myInteractions),
-    ).toEqual([UserRole.TENANT]);
+    // El historial es de cualquier usuario autenticado (sin @Roles).
+    expect(reflector.get(ROLES_KEY, InteractionsController.prototype.myInteractions)).toBeUndefined();
   });
 });
