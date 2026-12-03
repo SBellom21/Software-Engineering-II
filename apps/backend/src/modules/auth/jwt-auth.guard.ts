@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -11,9 +12,11 @@ import type { AuthUser } from '../interactions';
 
 /**
  * Autenticación real por JWT Bearer.
- * Verifica el access token y recarga el usuario desde la DB (estado/rol
- * siempre frescos), dejando el MISMO contrato AuthUser que XUserIdGuard:
+ * Verifica el access token, recarga el usuario desde la DB (estado/rol/tokenVersion
+ * siempre frescos) y deja el MISMO contrato AuthUser que XUserIdGuard:
  * { id, role, status, verified, profileScore } para @CurrentUser.
+ * Rechaza cuentas SUSPENDED/BLOCKED (403 BR_21) y tokens con una tokenVersion
+ * distinta a users.token_version (401 AUTH_TOKEN_INVALID).
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -36,10 +39,9 @@ export class JwtAuthGuard implements CanActivate {
       });
     }
 
-    let sub: string;
+    let payload: { sub: string; tokenVersion?: number };
     try {
-      const payload = await this.jwt.verifyAsync<{ sub: string }>(token);
-      sub = payload.sub;
+      payload = await this.jwt.verifyAsync<{ sub: string; tokenVersion?: number }>(token);
     } catch {
       throw new UnauthorizedException({
         title: 'No autenticado',
@@ -50,7 +52,7 @@ export class JwtAuthGuard implements CanActivate {
 
     let userId: bigint;
     try {
-      userId = BigInt(sub);
+      userId = BigInt(payload.sub);
     } catch {
       throw new UnauthorizedException({
         title: 'No autenticado',
@@ -65,6 +67,22 @@ export class JwtAuthGuard implements CanActivate {
         title: 'No autenticado',
         detail: 'Token inválido o vencido.',
         code: 'AUTH_TOKEN_INVALID',
+      });
+    }
+
+    if (payload.tokenVersion !== user.tokenVersion) {
+      throw new UnauthorizedException({
+        title: 'No autenticado',
+        detail: 'Token inválido o vencido.',
+        code: 'AUTH_TOKEN_INVALID',
+      });
+    }
+
+    if (user.status === 'SUSPENDED' || user.status === 'BLOCKED') {
+      throw new ForbiddenException({
+        title: 'Cuenta suspendida',
+        detail: 'La cuenta no está activa y no puede interactuar.',
+        code: 'BR_21_ACCOUNT_SUSPENDED',
       });
     }
 

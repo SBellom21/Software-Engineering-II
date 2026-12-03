@@ -1,6 +1,6 @@
 import { JwtService } from '@nestjs/jwt';
 import { AuthTokens } from '@arriendos/api-types';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
@@ -10,6 +10,7 @@ const REFRESH_TTL_SECONDS = Number(process.env.JWT_REFRESH_TTL_SECONDS ?? 60 * 6
 export interface TokenUser {
   id: string;
   role: string;
+  tokenVersion: number;
 }
 
 function sha256(value: string): string {
@@ -24,6 +25,14 @@ function invalidRefresh(): never {
   });
 }
 
+function suspended(): never {
+  throw new ForbiddenException({
+    title: 'Cuenta suspendida',
+    detail: 'La cuenta no está activa y no puede usar su sesión.',
+    code: 'BR_21_ACCOUNT_SUSPENDED',
+  });
+}
+
 @Injectable()
 export class TokenService {
   constructor(
@@ -31,10 +40,18 @@ export class TokenService {
     private readonly jwt: JwtService,
   ) {}
 
-  /** Access JWT corto + refresh aleatorio guardado como hash (nunca en claro). */
+  /**
+   * Access JWT corto + refresh aleatorio guardado como hash (nunca en claro).
+   * Ambos llevan tokenVersion: si users.token_version cambia, dejan de servir.
+   * El refresh viaja como "<version>.<aleatorio>" para poder compararlo en rotate.
+   */
   async issuePair(user: TokenUser, db: PrismaService = this.prisma): Promise<AuthTokens> {
-    const accessToken = await this.jwt.signAsync({ sub: user.id, role: user.role });
-    const refreshToken = randomBytes(32).toString('base64url');
+    const accessToken = await this.jwt.signAsync({
+      sub: user.id,
+      role: user.role,
+      tokenVersion: user.tokenVersion,
+    });
+    const refreshToken = `${user.tokenVersion}.${randomBytes(32).toString('base64url')}`;
     await db.refreshToken.create({
       data: {
         userId: BigInt(user.id),
@@ -54,14 +71,28 @@ export class TokenService {
   /**
    * Rotación simple: cada uso revoca el token anterior (revokedAt) y emite otro
    * con la MISMA familyId. Sin detección de reúso por familia (fuera de alcance).
+   * Rechaza refresh de cuentas SUSPENDED/BLOCKED (403 BR_21) y con una
+   * tokenVersion distinta a la actual (401 AUTH_REFRESH_INVALID).
    */
   async rotate(rawToken: string, db: PrismaService = this.prisma): Promise<AuthTokens> {
+    const separator = rawToken.indexOf('.');
+    if (separator <= 0) {
+      invalidRefresh();
+    }
+    const presentedVersion = rawToken.slice(0, separator);
+
     const stored = await db.refreshToken.findUnique({
       where: { tokenHash: sha256(rawToken) },
-      include: { user: { select: { id: true, role: true } } },
+      include: { user: { select: { id: true, role: true, status: true, tokenVersion: true } } },
     });
     if (!stored || stored.revokedAt || stored.expiresAt.getTime() <= Date.now()) {
       invalidRefresh();
+    }
+    if (String(stored.user.tokenVersion) !== presentedVersion) {
+      invalidRefresh();
+    }
+    if (stored.user.status === 'SUSPENDED' || stored.user.status === 'BLOCKED') {
+      suspended();
     }
 
     await db.refreshToken.update({
@@ -72,8 +103,9 @@ export class TokenService {
     const accessToken = await this.jwt.signAsync({
       sub: stored.userId.toString(),
       role: stored.user.role,
+      tokenVersion: stored.user.tokenVersion,
     });
-    const refreshToken = randomBytes(32).toString('base64url');
+    const refreshToken = `${stored.user.tokenVersion}.${randomBytes(32).toString('base64url')}`;
     await db.refreshToken.create({
       data: {
         userId: stored.userId,

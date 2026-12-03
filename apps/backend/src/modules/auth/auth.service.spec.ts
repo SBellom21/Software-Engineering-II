@@ -137,6 +137,7 @@ describe('AuthService', () => {
       email: 'ana@test.local',
       role: 'TENANT',
       status: 'ACTIVE',
+      tokenVersion: 1,
       passwordHash: bcrypt.hashSync('secreto123', 4),
     };
 
@@ -193,7 +194,7 @@ describe('AuthService', () => {
 
       const result = await service.login(LOGIN);
 
-      expect(tokens.issuePair).toHaveBeenCalledWith({ id: '77', role: 'TENANT' });
+      expect(tokens.issuePair).toHaveBeenCalledWith({ id: '77', role: 'TENANT', tokenVersion: 1 });
       expect(result).toEqual({
         accessToken: 'access-falso',
         refreshToken: 'refresh-falso',

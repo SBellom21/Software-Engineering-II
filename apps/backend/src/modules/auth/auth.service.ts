@@ -157,7 +157,11 @@ export class AuthService {
       );
     }
 
-    return this.tokens.issuePair({ id: user.id.toString(), role: user.role });
+    return this.tokens.issuePair({
+      id: user.id.toString(),
+      role: user.role,
+      tokenVersion: user.tokenVersion,
+    });
   }
 
   /** POST /auth/refresh: rota el refresh token (revoca el anterior). */

@@ -1,4 +1,4 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { UserRole, UserStatus } from '@arriendos/api-types';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
@@ -23,6 +23,7 @@ describe('JwtAuthGuard', () => {
     status: UserStatus.ACTIVE,
     verified: true,
     profileScore: 81.5,
+    tokenVersion: 1,
   };
 
   beforeEach(() => {
@@ -77,7 +78,7 @@ describe('JwtAuthGuard', () => {
   });
 
   it('token válido deja el contrato AuthUser en la request (para @CurrentUser)', async () => {
-    jwt.verifyAsync.mockResolvedValue({ sub: '77' });
+    jwt.verifyAsync.mockResolvedValue({ sub: '77', tokenVersion: 1 });
     prisma.user.findUnique.mockResolvedValue(DB_USER);
     const { context, request } = contextFor({ authorization: 'Bearer token-ok' });
 
@@ -91,4 +92,34 @@ describe('JwtAuthGuard', () => {
       profileScore: 81.5,
     });
   });
+
+  it('tokenVersion distinto de users.token_version => 401 AUTH_TOKEN_INVALID', async () => {
+    jwt.verifyAsync.mockResolvedValue({ sub: '77', tokenVersion: 1 });
+    prisma.user.findUnique.mockResolvedValue({ ...DB_USER, tokenVersion: 2 });
+    const { context } = contextFor({ authorization: 'Bearer token-ok' });
+
+    const error = await guard.canActivate(context).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(UnauthorizedException);
+    expect((error as UnauthorizedException).getStatus()).toBe(401);
+    expect((error as UnauthorizedException).getResponse()).toMatchObject({
+      code: 'AUTH_TOKEN_INVALID',
+    });
+  });
+
+  it.each([UserStatus.SUSPENDED, UserStatus.BLOCKED])(
+    'cuenta %s con token válido => 403 BR_21_ACCOUNT_SUSPENDED',
+    async (status) => {
+      jwt.verifyAsync.mockResolvedValue({ sub: '77', tokenVersion: 1 });
+      prisma.user.findUnique.mockResolvedValue({ ...DB_USER, status });
+      const { context, request } = contextFor({ authorization: 'Bearer token-ok' });
+
+      const error = await guard.canActivate(context).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect((error as ForbiddenException).getStatus()).toBe(403);
+      expect((error as ForbiddenException).getResponse()).toMatchObject({
+        code: 'BR_21_ACCOUNT_SUSPENDED',
+      });
+      expect(request.user).toBeUndefined();
+    },
+  );
 });
