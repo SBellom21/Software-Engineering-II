@@ -17,6 +17,9 @@ if (!dbUrl) {
 }
 const describeDb = dbUrl ? describe : describe.skip;
 
+// bcrypt factor 12 en varios tests: con la suite completa en paralelo puede pasar de 5 s
+jest.setTimeout(30_000);
+
 class RollbackSignal extends Error {
   constructor(readonly value: unknown) {
     super('rollback solicitado');
@@ -60,9 +63,13 @@ describeDb('register con Postgres (rollback)', () => {
     ...overrides,
   });
 
+  // register no emite tokens: el stub evita requerir JwtService en estos tests
+  const authFor = (tx: Prisma.TransactionClient) =>
+    new AuthService(tx as never, { issuePair: jest.fn(), rotate: jest.fn() } as never);
+
   it('crea la cuenta con hash bcrypt y permite el MISMO email con otro rol (BR-01)', async () => {
     const result = await withRollback(async (tx) => {
-      const service = new AuthService(tx as never);
+      const service = authFor(tx);
       const input = dto();
       const created = await service.register(input);
 
@@ -84,7 +91,7 @@ describeDb('register con Postgres (rollback)', () => {
 
   it('el segundo registro con el mismo email y rol responde 409 (BR-29)', async () => {
     const error = await withRollback(async (tx) => {
-      const service = new AuthService(tx as never);
+      const service = authFor(tx);
       const input = dto();
       await service.register(input);
       try {
