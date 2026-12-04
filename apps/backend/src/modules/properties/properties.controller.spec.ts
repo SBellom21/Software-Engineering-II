@@ -1,8 +1,12 @@
 import { HttpException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { UserRole } from '@arriendos/api-types';
+import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../auth';
 import { XUserIdGuard } from '../interactions';
+import { LandlordPropertiesController } from './landlord-properties.controller';
 import { PropertiesController } from './properties.controller';
 
-describe('PropertiesController', () => {
+describe('PropertiesController (swipe-feed, sin tocar)', () => {
   let controller: PropertiesController;
   let service: { swipeFeed: jest.Mock };
 
@@ -17,6 +21,7 @@ describe('PropertiesController', () => {
   it('reutiliza el guard temporal x-user-id de interactions', () => {
     const guards: unknown[] = Reflect.getMetadata('__guards__', PropertiesController) ?? [];
     expect(guards).toContain(XUserIdGuard);
+    expect(guards).not.toContain(JwtAuthGuard);
   });
 
   it('solo un TENANT puede ver el feed', async () => {
@@ -32,5 +37,118 @@ describe('PropertiesController', () => {
     await controller.swipeFeed(tenant as never, { cursor: '99' });
 
     expect(service.swipeFeed).toHaveBeenCalledWith({ tenantId: '7', cursor: '99' });
+  });
+});
+
+describe('LandlordPropertiesController', () => {
+  let controller: LandlordPropertiesController;
+  let service: { publish: jest.Mock; listMine: jest.Mock };
+  const reflector = new Reflector();
+  const rolesGuard = new RolesGuard(reflector);
+
+  type AuthUserLike = {
+    id: string;
+    role: UserRole;
+    status: 'ACTIVE';
+    verified: boolean;
+    profileScore: number | null;
+  };
+
+  const TENANT: AuthUserLike = {
+    id: '20',
+    role: UserRole.TENANT,
+    status: 'ACTIVE',
+    verified: false,
+    profileScore: 80,
+  };
+  const LANDLORD: AuthUserLike = {
+    id: '30',
+    role: UserRole.LANDLORD,
+    status: 'ACTIVE',
+    verified: false,
+    profileScore: null,
+  };
+
+  const body = {
+    type: 'APARTMENT' as const,
+    address: 'Calle 1 #2-3',
+    neighborhood: 'Chapinero',
+    price: 1_000_000,
+    bedrooms: 2,
+    bathrooms: 2,
+    rules: [{ ruleType: 'PETS' as const, value: 'PERMITIDOS' }],
+    questionnaire: {
+      condition: 'NEW_OR_REMODELED' as const,
+      lighting: 'EXCELLENT' as const,
+      security: 'FULL' as const,
+      hasLivingRoom: true,
+      hasDiningRoom: true,
+      hasParking: true,
+    },
+  };
+
+  const contextFor = (handler: (...args: never[]) => unknown, user?: AuthUserLike) =>
+    ({
+      getHandler: () => handler,
+      getClass: () => LandlordPropertiesController,
+      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    }) as never;
+
+  const runRoles = (method: 'publish' | 'listMine', user?: AuthUserLike) =>
+    rolesGuard.canActivate(
+      contextFor(LandlordPropertiesController.prototype[method] as (...args: never[]) => unknown, user),
+    );
+
+  beforeEach(() => {
+    service = {
+      publish: jest.fn().mockResolvedValue({ id: '1', price: '1000000' }),
+      listMine: jest.fn().mockResolvedValue([]),
+    };
+    controller = new LandlordPropertiesController(service as never);
+  });
+
+  it('usa JwtAuthGuard y RolesGuard (no XUserIdGuard)', () => {
+    const guards: unknown[] = Reflect.getMetadata('__guards__', LandlordPropertiesController) ?? [];
+    expect(guards).toEqual(expect.arrayContaining([JwtAuthGuard, RolesGuard]));
+    expect(guards).not.toContain(XUserIdGuard);
+  });
+
+  it('un TENANT recibe 403 en publish y listMine', () => {
+    expect(runRoles('publish', LANDLORD)).toBe(true);
+    expect(runRoles('listMine', LANDLORD)).toBe(true);
+    for (const method of ['publish', 'listMine'] as const) {
+      try {
+        runRoles(method, TENANT);
+        throw new Error('esperaba 403');
+      } catch (error) {
+        expect((error as HttpException).getStatus()).toBe(403);
+        expect((error as HttpException).getResponse()).toMatchObject({
+          code: 'AUTH_ROLE_FORBIDDEN',
+        });
+      }
+    }
+  });
+
+  it('@Roles declara LANDLORD en ambos handlers', () => {
+    expect(reflector.get(ROLES_KEY, LandlordPropertiesController.prototype.publish)).toEqual([
+      UserRole.LANDLORD,
+    ]);
+    expect(reflector.get(ROLES_KEY, LandlordPropertiesController.prototype.listMine)).toEqual([
+      UserRole.LANDLORD,
+    ]);
+  });
+
+  it('publish pasa el id del usuario autenticado como landlord', async () => {
+    await controller.publish(LANDLORD as never, body as never);
+
+    expect(service.publish).toHaveBeenCalledWith(
+      expect.objectContaining({ landlordId: '30', neighborhood: 'Chapinero' }),
+    );
+  });
+
+  it('listMine usa solo el id del arrendador autenticado', async () => {
+    await controller.listMine(LANDLORD as never);
+
+    expect(service.listMine).toHaveBeenCalledWith('30');
   });
 });
