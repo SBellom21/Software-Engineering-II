@@ -206,9 +206,12 @@ model Property {
   city              String                                @db.VarChar(100)
   neighborhood      String                                @db.VarChar(100)
   location          Unsupported("geography(Point, 4326)")?
+  title             String?                               @db.VarChar(255)
   price             Decimal                               @db.Decimal(12, 2)
   bedrooms          Int                                   @db.SmallInt
   bathrooms         Int                                   @db.SmallInt
+  areaM2            Float?                                @map("area_m2")
+  floor             Int?                                  @db.SmallInt
   amenities         String[]                              @default([])
   status            PropertyStatus                        @default(AVAILABLE)
   priceQualityScore Int?                                  @map("price_quality_score") @db.SmallInt
