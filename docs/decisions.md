@@ -14,6 +14,10 @@ One short entry each. Add new ones at the end.
   (expo-router 4.0.22 requires `query-string` without declaring it), plus direct deps
   `react-dom`, `react-native-web`, `@babel/runtime` and `query-string` in
   `apps/mobile-public`, and `"web"` in its `app.json` `platforms`. No framework changes.
+- **2026-12-03 · Property score recalculation.** Price part (40 pts) compares against the
+  neighborhood average only with 5+ comparable AVAILABLE properties; otherwise a fixed
+  middle value (26/40). When a publish makes the neighborhood count a multiple of 5, all its
+  properties are recalculated. Edits and deactivations do not trigger it (known limitation).
 
 ## Pending
 
