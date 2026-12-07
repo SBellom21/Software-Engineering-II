@@ -28,6 +28,31 @@ const PROPERTY_SCORE_WEIGHTS = {
   security: { max: 10, FULL: 10, PARTIAL: 6, BASIC: 3 },
 } as const;
 
+// Escala aprobada del cuestionario TENANT (calculateTenantScore, 100 pts).
+// weights es documentación auditable; el cálculo vive en scoring/domain.
+const TENANT_SCORE_WEIGHTS = {
+  incomeVsTargetRent: {
+    max: 40,
+    bands: [
+      { minRatio: 3, points: 40 },
+      { minRatio: 2, points: 28 },
+      { minRatio: 1.5, points: 15 },
+      { below: 1.5, points: 0 },
+    ],
+  },
+  incomeStability: {
+    max: 25,
+    INDEFINITE_CONTRACT: 25,
+    PENSION: 25,
+    FIXED_TERM_1Y_PLUS: 18,
+    SELF_EMPLOYED_WITH_HISTORY: 15,
+    OTHER: 5,
+  },
+  employmentMonths: { max: 15, atLeast24: 15, atLeast6: 10, below6: 4 },
+  guarantor: { max: 10, PROPERTY_OR_POLICY: 10, INCOME: 6, NONE: 0 },
+  rentalHistory: { max: 10, FIRST_TIME: 3, ONE_VERIFIED: 6, TWO_OR_MORE_VERIFIED: 10 },
+} as const;
+
 async function ensureSeedAdmin() {
   const existing = await prisma.user.findFirst({
     where: { email: SEED_ADMIN_EMAIL, role: 'ADMIN' },
@@ -85,11 +110,33 @@ async function seedPropertyScoringModel(adminId: bigint): Promise<void> {
   console.log('ScoringModel PROPERTY v1 sembrado (cuestionario inmueble 100 pts).');
 }
 
+async function seedTenantScoringModel(adminId: bigint): Promise<void> {
+  const existingActive = await prisma.scoringModel.findFirst({
+    where: { target: 'TENANT', active: true },
+  });
+  if (existingActive) {
+    console.log('ScoringModel TENANT activo ya existe; seed omitido (idempotente).');
+    return;
+  }
+
+  await prisma.scoringModel.create({
+    data: {
+      target: 'TENANT',
+      version: 1,
+      weights: TENANT_SCORE_WEIGHTS,
+      active: true,
+      updatedBy: adminId,
+    },
+  });
+  console.log('ScoringModel TENANT v1 sembrado (cuestionario inquilino 100 pts).');
+}
+
 async function main(): Promise<void> {
   const admin = await ensureSeedAdmin();
   // Piezas independientes: una ya existente no impide sembrar la otra.
   await seedRankingWeight(admin.id);
   await seedPropertyScoringModel(admin.id);
+  await seedTenantScoringModel(admin.id);
 }
 
 main()
