@@ -5,8 +5,8 @@ import { PropertiesController } from './properties.controller';
 import { PropertiesService } from './properties.service';
 
 @Module({
-  // AuthModule solo para JwtAuthGuard/RolesGuard de LandlordPropertiesController;
-  // el swipe-feed de PropertiesController sigue con XUserIdGuard.
+  // AuthModule para JwtAuthGuard/RolesGuard de ambos controllers (publish,
+  // listMine y swipe-feed).
   imports: [AuthModule],
   controllers: [PropertiesController, LandlordPropertiesController],
   providers: [PropertiesService],

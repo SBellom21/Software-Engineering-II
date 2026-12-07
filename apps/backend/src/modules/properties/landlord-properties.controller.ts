@@ -8,7 +8,7 @@ import { PropertiesService } from './properties.service';
 /**
  * Publicar y consultar las propias del arrendador.
  * Rutas bajo /landlord/properties (JwtAuthGuard + RolesGuard).
- * El swipe-feed sigue en PropertiesController con XUserIdGuard (sin tocarlo).
+ * El swipe-feed usa los mismos guards en PropertiesController.
  */
 @ApiTags('Landlord Properties')
 @ApiBearerAuth()

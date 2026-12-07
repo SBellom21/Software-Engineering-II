@@ -6,31 +6,79 @@ import { XUserIdGuard } from '../interactions';
 import { LandlordPropertiesController } from './landlord-properties.controller';
 import { PropertiesController } from './properties.controller';
 
-describe('PropertiesController (swipe-feed, sin tocar)', () => {
+describe('PropertiesController (swipe-feed)', () => {
   let controller: PropertiesController;
   let service: { swipeFeed: jest.Mock };
+  const reflector = new Reflector();
+  const rolesGuard = new RolesGuard(reflector);
 
   const tenant = { id: '7', role: 'TENANT', status: 'ACTIVE', verified: false, profileScore: 80 };
   const landlord = { id: '8', role: 'LANDLORD', status: 'ACTIVE', verified: false, profileScore: 60 };
+
+  type AuthUserLike = typeof tenant | typeof landlord;
+
+  const contextFor = (handler: (...args: never[]) => unknown, user?: AuthUserLike) =>
+    ({
+      getHandler: () => handler,
+      getClass: () => PropertiesController,
+      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    }) as never;
+
+  const runRoles = (user?: AuthUserLike) =>
+    rolesGuard.canActivate(
+      contextFor(PropertiesController.prototype.swipeFeed as (...args: never[]) => unknown, user),
+    );
 
   beforeEach(() => {
     service = { swipeFeed: jest.fn().mockResolvedValue({ items: [], nextCursor: null }) };
     controller = new PropertiesController(service as never);
   });
 
-  it('reutiliza el guard temporal x-user-id de interactions', () => {
+  it('usa JwtAuthGuard y RolesGuard (no XUserIdGuard)', () => {
     const guards: unknown[] = Reflect.getMetadata('__guards__', PropertiesController) ?? [];
-    expect(guards).toContain(XUserIdGuard);
-    expect(guards).not.toContain(JwtAuthGuard);
+    expect(guards).toEqual(expect.arrayContaining([JwtAuthGuard, RolesGuard]));
+    expect(guards).not.toContain(XUserIdGuard);
   });
 
-  it('solo un TENANT puede ver el feed', async () => {
-    const error = await controller.swipeFeed(landlord as never, {}).catch((caught) => caught);
+  it('@Roles declara TENANT en swipeFeed', () => {
+    expect(reflector.get(ROLES_KEY, PropertiesController.prototype.swipeFeed)).toEqual([
+      UserRole.TENANT,
+    ]);
+  });
 
-    expect(error).toBeInstanceOf(HttpException);
-    expect((error as HttpException).getStatus()).toBe(403);
-    expect((error as HttpException).getResponse()).toMatchObject({ code: 'ROLE_FORBIDDEN' });
+  it('un LANDLORD recibe 403 (RolesGuard) y el servicio no se invoca', () => {
+    try {
+      runRoles(landlord);
+      throw new Error('esperaba 403');
+    } catch (error) {
+      expect((error as HttpException).getStatus()).toBe(403);
+      expect((error as HttpException).getResponse()).toMatchObject({
+        code: 'AUTH_ROLE_FORBIDDEN',
+      });
+    }
     expect(service.swipeFeed).not.toHaveBeenCalled();
+  });
+
+  it('sin token, JwtAuthGuard responde 401 AUTH_TOKEN_MISSING', async () => {
+    const jwt = { verifyAsync: jest.fn() };
+    const prisma = { user: { findUnique: jest.fn() } };
+    const guard = new JwtAuthGuard(jwt as never, prisma as never);
+    const request = { headers: {} as Record<string, string | undefined>, user: undefined };
+    const context = {
+      switchToHttp: () => ({ getRequest: () => request }),
+      getHandler: () => ({}),
+      getClass: () => ({}),
+    } as never;
+
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'AUTH_TOKEN_MISSING' }),
+    });
+    expect(jwt.verifyAsync).not.toHaveBeenCalled();
+    expect(service.swipeFeed).not.toHaveBeenCalled();
+  });
+
+  it('un TENANT pasa el RolesGuard', () => {
+    expect(runRoles(tenant)).toBe(true);
   });
 
   it('pasa el id autenticado como tenant y el cursor de la query', async () => {
