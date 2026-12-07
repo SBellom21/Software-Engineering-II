@@ -2,10 +2,12 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import {
   CreatePropertyDto,
   LandlordProperty,
+  PropertyQuestionnaire,
   PropertyStatus,
   PropertyType,
   SwipeFeedItem,
   SwipeFeedResponse,
+  UpdatePropertyDto,
 } from '@arriendos/api-types';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -22,6 +24,11 @@ export interface SwipeFeedInput {
 
 export interface PublishPropertyInput extends CreatePropertyDto {
   landlordId: string;
+}
+
+export interface UpdatePropertyInput extends UpdatePropertyDto {
+  landlordId: string;
+  propertyId: string;
 }
 
 const feedInclude = {
@@ -193,20 +200,189 @@ export class PropertiesService {
   }
 
   /**
+   * PATCH (BR-08): edita la MISMA fila en una sola transacción — campos,
+   * reglas (reemplazo) y cuestionario (SurveyResponse actualizado, sin
+   * duplicarlo) — y recalcula priceQualityScore con calculatePropertyScore.
+   * Comparables: otras AVAILABLE del barrio con LOWER(TRIM()), sin contar
+   * la propia. Ajeno o inexistente → 404 uniforme; DEACTIVATED → 409.
+   */
+  async update(input: UpdatePropertyInput): Promise<LandlordProperty> {
+    const propertyId = BigInt(input.propertyId);
+
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.property.findUnique({
+        where: { id: propertyId },
+        include: ownerInclude,
+      });
+      if (!existing || existing.landlordId.toString() !== input.landlordId) {
+        throw new HttpException(
+          { title: 'Recurso no encontrado', detail: 'La propiedad no existe.', code: 'PROPERTY_NOT_FOUND' },
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      if (existing.status === 'DEACTIVATED') {
+        throw new HttpException(
+          {
+            title: 'Conflicto',
+            detail: 'Una propiedad desactivada no se puede editar.',
+            code: 'PROPERTY_DEACTIVATED',
+          },
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      const survey = await tx.surveyResponse.findFirst({
+        where: { target: 'PROPERTY', propertyId },
+      });
+      const previous = (survey?.answers ?? {}) as Record<string, unknown>;
+      const questionnaire = {
+        condition: input.questionnaire?.condition ?? (previous.condition as PropertyQuestionnaire['condition'] | undefined),
+        lighting: input.questionnaire?.lighting ?? (previous.lighting as PropertyQuestionnaire['lighting'] | undefined),
+        security: input.questionnaire?.security ?? (previous.security as PropertyQuestionnaire['security'] | undefined),
+        hasLivingRoom: input.questionnaire?.hasLivingRoom ?? (previous.hasLivingRoom as boolean | undefined),
+        hasDiningRoom: input.questionnaire?.hasDiningRoom ?? (previous.hasDiningRoom as boolean | undefined),
+        hasParking: input.questionnaire?.hasParking ?? (previous.hasParking as boolean | undefined),
+      };
+      if (
+        !questionnaire.condition ||
+        !questionnaire.lighting ||
+        !questionnaire.security ||
+        questionnaire.hasLivingRoom === undefined ||
+        questionnaire.hasDiningRoom === undefined ||
+        questionnaire.hasParking === undefined
+      ) {
+        throw new HttpException(
+          {
+            title: 'Cuestionario incompleto',
+            detail: 'Faltan respuestas del cuestionario del inmueble.',
+            code: 'BR_46_SURVEY_INCOMPLETE',
+          },
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const price = input.price ?? existing.price.toNumber();
+      const bedrooms = input.bedrooms ?? existing.bedrooms;
+      const bathrooms = input.bathrooms ?? existing.bathrooms;
+      const neighborhood = input.neighborhood ?? existing.neighborhood;
+
+      const comparables = await this.loadComparables(tx, neighborhood, propertyId);
+      const priceQualityScore = calculatePropertyScore({
+        price,
+        neighborhoodAvgPrice: comparables.avgPrice,
+        comparableCount: comparables.count,
+        bedrooms,
+        bathrooms,
+        hasLivingRoom: questionnaire.hasLivingRoom,
+        hasDiningRoom: questionnaire.hasDiningRoom,
+        hasParking: questionnaire.hasParking,
+        condition: questionnaire.condition,
+        lighting: questionnaire.lighting,
+        security: questionnaire.security,
+      });
+
+      const updated = await tx.property.update({
+        where: { id: propertyId },
+        data: {
+          ...(input.type !== undefined ? { type: input.type } : {}),
+          ...(input.address !== undefined ? { address: input.address } : {}),
+          ...(input.neighborhood !== undefined ? { neighborhood: input.neighborhood } : {}),
+          ...(input.title !== undefined ? { title: input.title } : {}),
+          ...(input.price !== undefined ? { price: new Prisma.Decimal(input.price) } : {}),
+          ...(input.bedrooms !== undefined ? { bedrooms: input.bedrooms } : {}),
+          ...(input.bathrooms !== undefined ? { bathrooms: input.bathrooms } : {}),
+          ...(input.areaM2 !== undefined ? { areaM2: input.areaM2 } : {}),
+          ...(input.floor !== undefined ? { floor: input.floor } : {}),
+          ...(input.amenities !== undefined ? { amenities: input.amenities } : {}),
+          priceQualityScore,
+        },
+        include: ownerInclude,
+      });
+
+      if (input.rules !== undefined) {
+        await tx.propertyRule.deleteMany({ where: { propertyId } });
+        if (input.rules.length > 0) {
+          await tx.propertyRule.createMany({
+            data: input.rules.map((rule) => ({
+              propertyId,
+              ruleType: rule.ruleType,
+              value: rule.value,
+            })),
+          });
+        }
+      }
+
+      const answers = {
+        ...questionnaire,
+        bedrooms,
+        bathrooms,
+        price,
+        neighborhoodAvgPrice: comparables.avgPrice,
+        comparableCount: comparables.count,
+      } as Prisma.InputJsonValue;
+
+      if (survey) {
+        // Sin duplicar: un solo UPDATE sobre la fila existente.
+        await tx.surveyResponse.updateMany({
+          where: { target: 'PROPERTY', propertyId },
+          data: { answers, resultingScore: priceQualityScore },
+        });
+      } else {
+        const scoringModel = await tx.scoringModel.findFirst({
+          where: { target: 'PROPERTY', active: true },
+        });
+        if (!scoringModel) {
+          throw new HttpException(
+            {
+              title: 'Configuración de scoring no disponible',
+              detail:
+                'No hay un ScoringModel PROPERTY activo; ejecuta el seed de prisma.',
+              code: 'SCORING_MODEL_MISSING',
+            },
+            HttpStatus.SERVICE_UNAVAILABLE,
+          );
+        }
+        await tx.surveyResponse.create({
+          data: {
+            target: 'PROPERTY',
+            tenantId: null,
+            propertyId,
+            scoringModelId: scoringModel.id,
+            answers,
+            resultingScore: priceQualityScore,
+          },
+        });
+      }
+
+      return this.toLandlordProperty(updated);
+    });
+  }
+
+  /**
    * Promedio y cantidad de comparables AVAILABLE del barrio.
    * LOWER(TRIM(neighborhood)) empareja mayúsculas/espacios laterales;
    * NO normaliza acentos ni variantes de nombre (p. ej. "Bosa" vs "Bosá").
+   * `excludePropertyId` (edición) evita contar la propia fila.
    */
   private async loadComparables(
     tx: Prisma.TransactionClient,
     neighborhood: string,
+    excludePropertyId?: bigint,
   ): Promise<{ count: number; avgPrice: number | null }> {
-    const rows = await tx.$queryRaw<Array<{ count: bigint; avg_price: unknown }>>`
-      SELECT COUNT(*)::bigint AS count, AVG("price") AS avg_price
-      FROM "properties"
-      WHERE "status" = 'AVAILABLE'
-        AND LOWER(TRIM("neighborhood")) = LOWER(TRIM(${neighborhood}))
-    `;
+    const rows = excludePropertyId
+      ? await tx.$queryRaw<Array<{ count: bigint; avg_price: unknown }>>`
+          SELECT COUNT(*)::bigint AS count, AVG("price") AS avg_price
+          FROM "properties"
+          WHERE "status" = 'AVAILABLE'
+            AND LOWER(TRIM("neighborhood")) = LOWER(TRIM(${neighborhood}))
+            AND "id" <> ${excludePropertyId}
+        `
+      : await tx.$queryRaw<Array<{ count: bigint; avg_price: unknown }>>`
+          SELECT COUNT(*)::bigint AS count, AVG("price") AS avg_price
+          FROM "properties"
+          WHERE "status" = 'AVAILABLE'
+            AND LOWER(TRIM("neighborhood")) = LOWER(TRIM(${neighborhood}))
+        `;
     const row = rows[0];
     if (!row) {
       return { count: 0, avgPrice: null };

@@ -1,8 +1,8 @@
 import { HttpException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { UserRole } from '@arriendos/api-types';
+import { UpdatePropertySchema, UserRole } from '@arriendos/api-types';
 import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../auth';
-import { XUserIdGuard } from '../interactions';
+import { XUserIdGuard, ZodValidationPipe } from '../interactions';
 import { LandlordPropertiesController } from './landlord-properties.controller';
 import { PropertiesController } from './properties.controller';
 
@@ -90,7 +90,7 @@ describe('PropertiesController (swipe-feed)', () => {
 
 describe('LandlordPropertiesController', () => {
   let controller: LandlordPropertiesController;
-  let service: { publish: jest.Mock; listMine: jest.Mock };
+  let service: { publish: jest.Mock; listMine: jest.Mock; update: jest.Mock; deactivate: jest.Mock };
   const reflector = new Reflector();
   const rolesGuard = new RolesGuard(reflector);
 
@@ -142,7 +142,7 @@ describe('LandlordPropertiesController', () => {
       switchToHttp: () => ({ getRequest: () => ({ user }) }),
     }) as never;
 
-  const runRoles = (method: 'publish' | 'listMine', user?: AuthUserLike) =>
+  const runRoles = (method: 'publish' | 'listMine' | 'update', user?: AuthUserLike) =>
     rolesGuard.canActivate(
       contextFor(LandlordPropertiesController.prototype[method] as (...args: never[]) => unknown, user),
     );
@@ -151,6 +151,8 @@ describe('LandlordPropertiesController', () => {
     service = {
       publish: jest.fn().mockResolvedValue({ id: '1', price: '1000000' }),
       listMine: jest.fn().mockResolvedValue([]),
+      update: jest.fn().mockResolvedValue({ id: '1', price: '900000' }),
+      deactivate: jest.fn().mockResolvedValue({ id: '1', status: 'DEACTIVATED' }),
     };
     controller = new LandlordPropertiesController(service as never);
   });
@@ -161,10 +163,11 @@ describe('LandlordPropertiesController', () => {
     expect(guards).not.toContain(XUserIdGuard);
   });
 
-  it('un TENANT recibe 403 en publish y listMine', () => {
+  it('un TENANT recibe 403 en publish, listMine y update', () => {
     expect(runRoles('publish', LANDLORD)).toBe(true);
     expect(runRoles('listMine', LANDLORD)).toBe(true);
-    for (const method of ['publish', 'listMine'] as const) {
+    expect(runRoles('update', LANDLORD)).toBe(true);
+    for (const method of ['publish', 'listMine', 'update'] as const) {
       try {
         runRoles(method, TENANT);
         throw new Error('esperaba 403');
@@ -177,11 +180,14 @@ describe('LandlordPropertiesController', () => {
     }
   });
 
-  it('@Roles declara LANDLORD en ambos handlers', () => {
+  it('@Roles declara LANDLORD en publish, listMine y update', () => {
     expect(reflector.get(ROLES_KEY, LandlordPropertiesController.prototype.publish)).toEqual([
       UserRole.LANDLORD,
     ]);
     expect(reflector.get(ROLES_KEY, LandlordPropertiesController.prototype.listMine)).toEqual([
+      UserRole.LANDLORD,
+    ]);
+    expect(reflector.get(ROLES_KEY, LandlordPropertiesController.prototype.update)).toEqual([
       UserRole.LANDLORD,
     ]);
   });
@@ -198,5 +204,29 @@ describe('LandlordPropertiesController', () => {
     await controller.listMine(LANDLORD as never);
 
     expect(service.listMine).toHaveBeenCalledWith('30');
+  });
+
+  it('update pasa landlordId, id de la URL y el body al servicio', async () => {
+    await controller.update(LANDLORD as never, '42' as never, { price: 900_000 } as never);
+
+    expect(service.update).toHaveBeenCalledWith({
+      landlordId: '30',
+      propertyId: '42',
+      price: 900_000,
+    });
+  });
+
+  it('UpdatePropertySchema rechaza un price no positivo con 400 VALIDATION_ERROR', () => {
+    const pipe = new ZodValidationPipe(UpdatePropertySchema);
+
+    try {
+      pipe.transform({ price: -5 });
+      throw new Error('esperaba 400');
+    } catch (error) {
+      expect((error as HttpException).getStatus()).toBe(400);
+      expect((error as HttpException).getResponse()).toMatchObject({
+        code: 'VALIDATION_ERROR',
+      });
+    }
   });
 });

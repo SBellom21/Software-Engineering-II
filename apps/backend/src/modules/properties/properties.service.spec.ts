@@ -27,10 +27,16 @@ const basePublish: CreatePropertyDto & { landlordId: string } = {
 function createPrismaMock() {
   const tx = {
     scoringModel: { findFirst: jest.fn() },
-    property: { create: jest.fn(), findUniqueOrThrow: jest.fn(), findMany: jest.fn() },
-    propertyRule: { createMany: jest.fn() },
+    property: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
+      findMany: jest.fn(),
+      update: jest.fn(),
+    },
+    propertyRule: { createMany: jest.fn(), deleteMany: jest.fn() },
     propertyPhoto: { createMany: jest.fn() },
-    surveyResponse: { create: jest.fn() },
+    surveyResponse: { create: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
     $queryRaw: jest.fn(),
   };
   const prisma: any = {
@@ -47,6 +53,7 @@ function createPrismaMock() {
 function fullRow(id: number) {
   return {
     id: BigInt(id),
+    landlordId: BigInt(10),
     title: 'Depto lindo',
     type: 'APARTMENT' as const,
     address: 'Calle 1 #2-3',
@@ -211,5 +218,144 @@ describe('PropertiesService.listMine', () => {
     expect(where1).toEqual({ landlordId: BigInt(42) });
     expect(where2).toEqual({ landlordId: BigInt(43) });
     expect(where1).not.toEqual(where2);
+  });
+});
+
+describe('PropertiesService.update (PATCH)', () => {
+  let service: PropertiesService;
+  let prisma: any;
+  let tx: any;
+
+  const baseUpdate = {
+    landlordId: '10',
+    propertyId: '1',
+    price: 500_000,
+    rules: [{ ruleType: 'SMOKERS' as const, value: 'NO' }],
+    questionnaire,
+  };
+
+  beforeEach(() => {
+    ({ prisma, tx } = createPrismaMock());
+    service = new PropertiesService(prisma);
+    tx.property.findUnique.mockResolvedValue(fullRow(1));
+    tx.$queryRaw.mockResolvedValue([{ count: BigInt(10), avg_price: '1000000' }]);
+    tx.property.update.mockImplementation(async ({ data }: any) => ({
+      ...fullRow(1),
+      ...data,
+      price: data.price ?? fullRow(1).price,
+    }));
+    tx.property.findUniqueOrThrow.mockResolvedValue(fullRow(1));
+    tx.propertyRule.deleteMany.mockResolvedValue({ count: 1 });
+    tx.propertyRule.createMany.mockResolvedValue({ count: 1 });
+    tx.surveyResponse.findFirst.mockResolvedValue({ id: BigInt(5), target: 'PROPERTY' });
+    tx.surveyResponse.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it('el dueño edita la MISMA fila y recalcula el puntaje en UNA transacción', async () => {
+    const result = await service.update(baseUpdate);
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.property.create).not.toHaveBeenCalled();
+    expect(tx.property.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: BigInt(1) },
+        data: expect.objectContaining({
+          price: new Prisma.Decimal(500_000),
+          // precio 0.5x del promedio (≥5 comparables) → 40 + 60 = 100 (antes 86)
+          priceQualityScore: 100,
+        }),
+      }),
+    );
+    expect(result.priceQualityScore).toBe(100);
+    expect(result.id).toBe('1');
+  });
+
+  it('reemplaza las reglas (deleteMany + createMany) sobre la propiedad', async () => {
+    await service.update(baseUpdate);
+
+    expect(tx.propertyRule.deleteMany).toHaveBeenCalledWith({ where: { propertyId: BigInt(1) } });
+    expect(tx.propertyRule.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ ruleType: 'SMOKERS', value: 'NO' })],
+    });
+    expect(tx.propertyRule.createMany.mock.invocationCallOrder[0]).toBeGreaterThan(
+      tx.propertyRule.deleteMany.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('excluye la propia de los comparables (AND "id" <> propiedad)', async () => {
+    await service.update(baseUpdate);
+
+    const [strings, ...values] = tx.$queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    expect(strings.join('|')).toContain('"id" <>');
+    expect(values).toContain(BigInt(1));
+  });
+
+  it('actualiza el SurveyResponse existente sin duplicarlo', async () => {
+    await service.update(baseUpdate);
+
+    expect(tx.surveyResponse.updateMany).toHaveBeenCalledWith({
+      where: { target: 'PROPERTY', propertyId: BigInt(1) },
+      data: expect.objectContaining({
+        resultingScore: 100,
+        answers: expect.objectContaining({ price: 500_000, condition: 'NEW_OR_REMODELED' }),
+      }),
+    });
+    expect(tx.surveyResponse.create).not.toHaveBeenCalled();
+  });
+
+  it('si no hubiera SurveyResponse lo crea una sola vez (con ScoringModel activo)', async () => {
+    tx.surveyResponse.findFirst.mockResolvedValue(null);
+    tx.scoringModel.findFirst.mockResolvedValue({ id: BigInt(1), target: 'PROPERTY', active: true });
+
+    await service.update({ ...baseUpdate, rules: undefined });
+
+    expect(tx.surveyResponse.create).toHaveBeenCalledTimes(1);
+    expect(tx.surveyResponse.updateMany).not.toHaveBeenCalled();
+    expect(tx.propertyRule.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('rollback: si falla el SurveyResponse, el error se propaga (misma transacción)', async () => {
+    tx.surveyResponse.updateMany.mockRejectedValue(new Error('survey down'));
+
+    await expect(service.update(baseUpdate)).rejects.toThrow('survey down');
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.property.update).toHaveBeenCalled();
+  });
+
+  it('una propiedad ajena responde 404 uniforme (no 403) y no escribe', async () => {
+    tx.property.findUnique.mockResolvedValue({ ...fullRow(1), landlordId: BigInt(99) });
+
+    const error = await service.update(baseUpdate).catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(404);
+    expect(((error as HttpException).getResponse() as { code: string }).code).toBe(
+      'PROPERTY_NOT_FOUND',
+    );
+    expect(tx.property.update).not.toHaveBeenCalled();
+  });
+
+  it('una propiedad inexistente responde el mismo 404', async () => {
+    tx.property.findUnique.mockResolvedValue(null);
+
+    const error = await service.update(baseUpdate).catch((caught) => caught);
+
+    expect((error as HttpException).getStatus()).toBe(404);
+    expect(tx.property.update).not.toHaveBeenCalled();
+  });
+
+  it('editar una propiedad DEACTIVATED falla con 409 y no escribe', async () => {
+    tx.property.findUnique.mockResolvedValue({ ...fullRow(1), status: 'DEACTIVATED' });
+
+    const error = await service.update(baseUpdate).catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(409);
+    expect(((error as HttpException).getResponse() as { code: string }).code).toBe(
+      'PROPERTY_DEACTIVATED',
+    );
+    expect(tx.property.update).not.toHaveBeenCalled();
+    expect(tx.surveyResponse.updateMany).not.toHaveBeenCalled();
   });
 });

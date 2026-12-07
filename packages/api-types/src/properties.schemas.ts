@@ -98,6 +98,10 @@ export const CreatePropertySchema = z.object({
 });
 export type CreatePropertyDto = z.infer<typeof CreatePropertySchema>;
 
+/** PATCH /landlord/properties/:id — campos opcionales; las fotos no se editan (fuera de alcance). */
+export const UpdatePropertySchema = CreatePropertySchema.partial().omit({ photos: true });
+export type UpdatePropertyDto = z.infer<typeof UpdatePropertySchema>;
+
 export const PropertyRuleSchema = z.object({
   ruleType: PropertyRuleTypeSchema,
   value: z.string(),
