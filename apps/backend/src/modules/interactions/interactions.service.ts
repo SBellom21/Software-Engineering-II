@@ -26,6 +26,7 @@ const STATUS_BY_CODE: Record<string, HttpStatus> = {
   [DomainErrorCode.BR_46_SURVEY_INCOMPLETE]: HttpStatus.BAD_REQUEST,
   [DomainErrorCode.VALIDATION_ERROR]: HttpStatus.BAD_REQUEST,
   PROPERTY_NOT_AVAILABLE: HttpStatus.BAD_REQUEST,
+  PROPERTY_NOT_AVAILABLE_ON_ACCEPT: HttpStatus.CONFLICT,
   ROLE_FORBIDDEN: HttpStatus.FORBIDDEN,
   [DomainErrorCode.BR_21_ACCOUNT_SUSPENDED]: HttpStatus.FORBIDDEN,
   [DomainErrorCode.BR_33_SELF_INTERACTION_FORBIDDEN]: HttpStatus.FORBIDDEN,
@@ -41,6 +42,7 @@ const TITLE_BY_CODE: Record<string, string> = {
   [DomainErrorCode.BR_46_SURVEY_INCOMPLETE]: 'Cuestionario incompleto',
   [DomainErrorCode.VALIDATION_ERROR]: 'Solicitud inválida',
   PROPERTY_NOT_AVAILABLE: 'Propiedad no disponible',
+  PROPERTY_NOT_AVAILABLE_ON_ACCEPT: 'Propiedad no disponible',
   ROLE_FORBIDDEN: 'Prohibido',
   [DomainErrorCode.BR_21_ACCOUNT_SUSPENDED]: 'Cuenta suspendida',
   [DomainErrorCode.BR_33_SELF_INTERACTION_FORBIDDEN]: 'Interacción propia prohibida',
@@ -152,7 +154,7 @@ export class InteractionsService {
   async decide(input: DecisionInput) {
     const like = await this.prisma.like.findUnique({
       where: { id: BigInt(input.likeId) },
-      include: { property: { select: { landlordId: true } } },
+      include: { property: { select: { landlordId: true, status: true } } },
     });
     if (!like) {
       this.raise(DomainErrorCode.RESOURCE_NOT_FOUND, 'El like no existe.');
@@ -165,6 +167,15 @@ export class InteractionsService {
       assertDecisionAllowed(like.status, input.decision);
     } catch (error) {
       this.translateDomainError(error);
+    }
+
+    // Solo al aceptar: una propiedad que dejó de estar AVAILABLE (p. ej.
+    // desactivada) no puede generar Match ni solicitud (409, no 400).
+    if (input.decision === 'ACCEPTED' && like.property.status !== 'AVAILABLE') {
+      this.raise(
+        'PROPERTY_NOT_AVAILABLE_ON_ACCEPT',
+        'La propiedad ya no está disponible; no se puede aceptar el like.',
+      );
     }
 
     const landlordId = BigInt(input.landlordId);

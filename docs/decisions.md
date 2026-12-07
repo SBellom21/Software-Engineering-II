@@ -17,7 +17,11 @@ One short entry each. Add new ones at the end.
 - **2026-12-03 · Property score recalculation.** Price part (40 pts) compares against the
   neighborhood average only with 5+ comparable AVAILABLE properties; otherwise a fixed
   middle value (26/40). When a publish makes the neighborhood count a multiple of 5, all its
-  properties are recalculated. Edits and deactivations do not trigger it (known limitation).
+  properties are recalculated. Edits recalculate the property's own score; neither edits nor
+  deactivations recalculate the rest of the neighborhood (known limitation).
+- **2026-12-07 · Deactivating a property, in one transaction:** PENDING likes become REJECTED
+  silently, ACTIVE requests become CLOSED, existing matches are kept; decide() rejects ACCEPT
+  with 409 when the property is not AVAILABLE. An ACTIVE lease blocks deactivation (409).
 
 ## Pending
 

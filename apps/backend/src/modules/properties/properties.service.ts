@@ -359,6 +359,79 @@ export class PropertiesService {
   }
 
   /**
+   * POST deactivate (BR-32), alcance B en UNA sola transacción:
+   * 1) status = DEACTIVATED; 2) likes PENDING → REJECTED con decidedAt,
+   *    sin notificar (BR13) y con InteractionLog(REJECT) del landlord;
+   * 3) OfficialRequest ACTIVE → CLOSED (los Match no se tocan);
+   * 4) Lease ACTIVO → 409 (no se desactiva).
+   * Notificación: NotificationType no tiene un tipo adecuado para "solicitud
+   * cerrada por desactivación" → no se notifica (sin tipos nuevos).
+   * Ajeno o inexistente → 404 uniforme; ya DEACTIVATED → idempotente.
+   */
+  async deactivate(landlordId: string, propertyId: string): Promise<LandlordProperty> {
+    const id = BigInt(propertyId);
+
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.property.findUnique({ where: { id }, include: ownerInclude });
+      if (!existing || existing.landlordId.toString() !== landlordId) {
+        throw new HttpException(
+          { title: 'Recurso no encontrado', detail: 'La propiedad no existe.', code: 'PROPERTY_NOT_FOUND' },
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      if (existing.status === 'DEACTIVATED') {
+        return this.toLandlordProperty(existing);
+      }
+
+      const activeLease = await tx.lease.findFirst({
+        where: { propertyId: id, status: 'ACTIVE' },
+      });
+      if (activeLease) {
+        throw new HttpException(
+          {
+            title: 'Conflicto',
+            detail: 'La propiedad tiene un contrato ACTIVO; no se puede desactivar.',
+            code: 'LEASE_ACTIVE',
+          },
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      const updated = await tx.property.update({
+        where: { id },
+        data: { status: 'DEACTIVATED' },
+        include: ownerInclude,
+      });
+
+      const pendingLikes = await tx.like.findMany({
+        where: { propertyId: id, status: 'PENDING' },
+      });
+      const decidedAt = new Date();
+      for (const like of pendingLikes) {
+        await tx.like.update({
+          where: { id: like.id },
+          data: { status: 'REJECTED', decidedAt },
+        });
+        await tx.interactionLog.create({
+          data: {
+            userId: BigInt(landlordId),
+            propertyId: id,
+            action: 'REJECT',
+            result: 'REJECTED',
+          },
+        });
+      }
+
+      await tx.officialRequest.updateMany({
+        where: { propertyId: id, status: 'ACTIVE' },
+        data: { status: 'CLOSED' },
+      });
+
+      return this.toLandlordProperty(updated);
+    });
+  }
+
+  /**
    * Promedio y cantidad de comparables AVAILABLE del barrio.
    * LOWER(TRIM(neighborhood)) empareja mayúsculas/espacios laterales;
    * NO normaliza acentos ni variantes de nombre (p. ej. "Bosa" vs "Bosá").

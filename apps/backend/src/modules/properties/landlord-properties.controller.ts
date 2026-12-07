@@ -45,6 +45,19 @@ export class LandlordPropertiesController {
     return this.properties.update({ landlordId: user.id, propertyId: id, ...body });
   }
 
+  @Post(':id/deactivate')
+  @Roles(UserRole.LANDLORD)
+  @ApiOperation({
+    summary:
+      'Desactivar (BR-32): DEACTIVATED + likes REJECTED + solicitudes CLOSED en una transacción',
+  })
+  async deactivate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ZodValidationPipe(IdParamSchema)) id: string,
+  ) {
+    return this.properties.deactivate(user.id, id);
+  }
+
   @Get()
   @Roles(UserRole.LANDLORD)
   @ApiOperation({ summary: 'Listar solo las propiedades del arrendador autenticado' })

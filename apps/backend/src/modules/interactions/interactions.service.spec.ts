@@ -194,7 +194,7 @@ describe('InteractionsService', () => {
       tenantId: BigInt(20),
       propertyId: BigInt(100),
       status: 'PENDING',
-      property: { landlordId: BigInt(10) },
+      property: { landlordId: BigInt(10), status: 'AVAILABLE' as const },
     };
 
     beforeEach(() => {
@@ -267,6 +267,36 @@ describe('InteractionsService', () => {
       expect(prisma.like.updateMany).not.toHaveBeenCalled();
       expect(prisma.like.update).not.toHaveBeenCalled();
       expect(prisma.notification.create).not.toHaveBeenCalled();
+    });
+
+    it('ACCEPT sobre una propiedad que no está AVAILABLE responde 409 y no escribe', async () => {
+      prisma.like.findUnique.mockResolvedValue({
+        ...LIKE_PENDING,
+        property: { landlordId: BigInt(10), status: 'DEACTIVATED' },
+      });
+
+      await expectProblem(
+        service.decide({ landlordId: '10', likeId: '7', decision: 'ACCEPTED' }),
+        409,
+        'PROPERTY_NOT_AVAILABLE_ON_ACCEPT',
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(tx.like.updateMany).not.toHaveBeenCalled();
+      expect(tx.match.create).not.toHaveBeenCalled();
+    });
+
+    it('REJECT de un like sigue permitido aunque la propiedad ya no esté AVAILABLE', async () => {
+      prisma.like.findUnique.mockResolvedValue({
+        ...LIKE_PENDING,
+        property: { landlordId: BigInt(10), status: 'DEACTIVATED' },
+      });
+      prisma.like.update.mockResolvedValue({ ...LIKE_PENDING, status: 'REJECTED' });
+      prisma.interactionLog.create.mockResolvedValue({});
+
+      const result = await service.decide({ landlordId: '10', likeId: '7', decision: 'REJECTED' });
+
+      expect(result).toMatchObject({ likeId: '7', status: 'REJECTED' });
+      expect(prisma.like.update).toHaveBeenCalled();
     });
 
     it('inmutabilidad: no se puede aceptar un like ya REJECTED (reject -> accept) y no escribe nada', async () => {

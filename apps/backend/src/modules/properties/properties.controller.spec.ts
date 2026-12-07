@@ -142,7 +142,7 @@ describe('LandlordPropertiesController', () => {
       switchToHttp: () => ({ getRequest: () => ({ user }) }),
     }) as never;
 
-  const runRoles = (method: 'publish' | 'listMine' | 'update', user?: AuthUserLike) =>
+  const runRoles = (method: 'publish' | 'listMine' | 'update' | 'deactivate', user?: AuthUserLike) =>
     rolesGuard.canActivate(
       contextFor(LandlordPropertiesController.prototype[method] as (...args: never[]) => unknown, user),
     );
@@ -163,11 +163,12 @@ describe('LandlordPropertiesController', () => {
     expect(guards).not.toContain(XUserIdGuard);
   });
 
-  it('un TENANT recibe 403 en publish, listMine y update', () => {
+  it('un TENANT recibe 403 en publish, listMine, update y deactivate', () => {
     expect(runRoles('publish', LANDLORD)).toBe(true);
     expect(runRoles('listMine', LANDLORD)).toBe(true);
     expect(runRoles('update', LANDLORD)).toBe(true);
-    for (const method of ['publish', 'listMine', 'update'] as const) {
+    expect(runRoles('deactivate', LANDLORD)).toBe(true);
+    for (const method of ['publish', 'listMine', 'update', 'deactivate'] as const) {
       try {
         runRoles(method, TENANT);
         throw new Error('esperaba 403');
@@ -180,7 +181,7 @@ describe('LandlordPropertiesController', () => {
     }
   });
 
-  it('@Roles declara LANDLORD en publish, listMine y update', () => {
+  it('@Roles declara LANDLORD en publish, listMine, update y deactivate', () => {
     expect(reflector.get(ROLES_KEY, LandlordPropertiesController.prototype.publish)).toEqual([
       UserRole.LANDLORD,
     ]);
@@ -188,6 +189,9 @@ describe('LandlordPropertiesController', () => {
       UserRole.LANDLORD,
     ]);
     expect(reflector.get(ROLES_KEY, LandlordPropertiesController.prototype.update)).toEqual([
+      UserRole.LANDLORD,
+    ]);
+    expect(reflector.get(ROLES_KEY, LandlordPropertiesController.prototype.deactivate)).toEqual([
       UserRole.LANDLORD,
     ]);
   });
@@ -228,5 +232,11 @@ describe('LandlordPropertiesController', () => {
         code: 'VALIDATION_ERROR',
       });
     }
+  });
+
+  it('deactivate pasa el id del arrendador autenticado y el id de la URL', async () => {
+    await controller.deactivate(LANDLORD as never, '42' as never);
+
+    expect(service.deactivate).toHaveBeenCalledWith('30', '42');
   });
 });

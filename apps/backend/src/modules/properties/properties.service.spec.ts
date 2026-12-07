@@ -37,6 +37,12 @@ function createPrismaMock() {
     propertyRule: { createMany: jest.fn(), deleteMany: jest.fn() },
     propertyPhoto: { createMany: jest.fn() },
     surveyResponse: { create: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
+    lease: { findFirst: jest.fn() },
+    like: { findMany: jest.fn(), update: jest.fn() },
+    officialRequest: { updateMany: jest.fn() },
+    interactionLog: { create: jest.fn() },
+    notification: { create: jest.fn() },
+    match: { create: jest.fn(), update: jest.fn(), delete: jest.fn(), deleteMany: jest.fn() },
     $queryRaw: jest.fn(),
   };
   const prisma: any = {
@@ -357,5 +363,145 @@ describe('PropertiesService.update (PATCH)', () => {
     );
     expect(tx.property.update).not.toHaveBeenCalled();
     expect(tx.surveyResponse.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('PropertiesService.deactivate (BR-32, alcance B)', () => {
+  let service: PropertiesService;
+  let prisma: any;
+  let tx: any;
+
+  const PENDING_LIKE = { id: BigInt(7), tenantId: BigInt(20), propertyId: BigInt(1), status: 'PENDING' };
+
+  beforeEach(() => {
+    ({ prisma, tx } = createPrismaMock());
+    service = new PropertiesService(prisma);
+    tx.property.findUnique.mockResolvedValue(fullRow(1));
+    tx.lease.findFirst.mockResolvedValue(null);
+    tx.like.findMany.mockResolvedValue([]);
+    tx.officialRequest.updateMany.mockResolvedValue({ count: 0 });
+    tx.property.update.mockImplementation(async ({ data }: any) => ({
+      ...fullRow(1),
+      ...data,
+    }));
+  });
+
+  it('el dueño desactiva en UNA transacción: status + likes REJECTED + solicitudes CLOSED', async () => {
+    tx.like.findMany.mockResolvedValue([PENDING_LIKE]);
+    tx.officialRequest.updateMany.mockResolvedValue({ count: 2 });
+    tx.interactionLog.create.mockResolvedValue({});
+
+    const result = await service.deactivate('10', '1');
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.property.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: BigInt(1) },
+        data: expect.objectContaining({ status: 'DEACTIVATED' }),
+      }),
+    );
+    expect(tx.like.update).toHaveBeenCalledWith({
+      where: { id: BigInt(7) },
+      data: { status: 'REJECTED', decidedAt: expect.any(Date) },
+    });
+    expect(tx.interactionLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: BigInt(10),
+        propertyId: BigInt(1),
+        action: 'REJECT',
+        result: 'REJECTED',
+      }),
+    });
+    expect(tx.officialRequest.updateMany).toHaveBeenCalledWith({
+      where: { propertyId: BigInt(1), status: 'ACTIVE' },
+      data: { status: 'CLOSED' },
+    });
+    expect(result.status).toBe('DEACTIVATED');
+    expect(result.id).toBe('1');
+  });
+
+  it('el inquilino no lo ve: REJECTED sin notificación y el Log es del landlord (BR13)', async () => {
+    tx.like.findMany.mockResolvedValue([PENDING_LIKE]);
+    tx.interactionLog.create.mockResolvedValue({});
+
+    await service.deactivate('10', '1');
+
+    expect(tx.notification.create).not.toHaveBeenCalled();
+    // A nombre del landlord: no entra en myHistory del tenant.
+    expect(tx.interactionLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: BigInt(10) }),
+    });
+    expect(tx.like.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'REJECTED' }) }),
+    );
+  });
+
+  it('el Match existente se conserva (no se toca ninguna fila de matches)', async () => {
+    await service.deactivate('10', '1');
+
+    expect(tx.match.create).not.toHaveBeenCalled();
+    expect(tx.match.update).not.toHaveBeenCalled();
+    expect(tx.match.delete).not.toHaveBeenCalled();
+    expect(tx.match.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('un Lease ACTIVO bloquea la desactivación con 409 y no escribe nada', async () => {
+    tx.lease.findFirst.mockResolvedValue({ id: BigInt(55), status: 'ACTIVE' });
+
+    const error = await service.deactivate('10', '1').catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(409);
+    expect(((error as HttpException).getResponse() as { code: string }).code).toBe('LEASE_ACTIVE');
+    expect(tx.property.update).not.toHaveBeenCalled();
+    expect(tx.like.update).not.toHaveBeenCalled();
+    expect(tx.officialRequest.updateMany).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('una propiedad ajena responde 404 uniforme (no 403) y no escribe', async () => {
+    tx.property.findUnique.mockResolvedValue({ ...fullRow(1), landlordId: BigInt(99) });
+
+    const error = await service.deactivate('10', '1').catch((caught) => caught);
+
+    expect((error as HttpException).getStatus()).toBe(404);
+    expect(((error as HttpException).getResponse() as { code: string }).code).toBe(
+      'PROPERTY_NOT_FOUND',
+    );
+    expect(tx.property.update).not.toHaveBeenCalled();
+  });
+
+  it('una propiedad inexistente responde el mismo 404', async () => {
+    tx.property.findUnique.mockResolvedValue(null);
+
+    const error = await service.deactivate('10', '1').catch((caught) => caught);
+
+    expect((error as HttpException).getStatus()).toBe(404);
+    expect(tx.property.update).not.toHaveBeenCalled();
+  });
+
+  it('ya DEACTIVATED: idempotente, no repite rechazos ni cierres', async () => {
+    tx.property.findUnique.mockResolvedValue({ ...fullRow(1), status: 'DEACTIVATED' });
+
+    const result = await service.deactivate('10', '1');
+
+    expect(result.status).toBe('DEACTIVATED');
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.property.update).not.toHaveBeenCalled();
+    expect(tx.like.findMany).not.toHaveBeenCalled();
+    expect(tx.officialRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rollback: si falla el cierre de solicitudes a la mitad, el error se propaga', async () => {
+    tx.like.findMany.mockResolvedValue([PENDING_LIKE]);
+    tx.interactionLog.create.mockResolvedValue({});
+    tx.officialRequest.updateMany.mockRejectedValue(new Error('db down'));
+
+    await expect(service.deactivate('10', '1')).rejects.toThrow('db down');
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.property.update).toHaveBeenCalled();
+    expect(tx.like.update).toHaveBeenCalled();
+    // Todo vivió dentro del callback de $transaction (Prisma hace rollback).
   });
 });
