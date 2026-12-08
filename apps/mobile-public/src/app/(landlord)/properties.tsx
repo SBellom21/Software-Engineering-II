@@ -1,0 +1,137 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { PropertyStatus, PropertyType } from '@arriendos/api-types';
+import { ScoreBadge } from '../../components/ScoreBadge';
+import { useAuth } from '../../context/AuthContext';
+import { ApiProblemError } from '../../services/api-client';
+import { deactivateProperty, PropertyItem } from '../../services/properties.service';
+
+export default function LandlordPropertiesScreen() {
+  const router = useRouter();
+  const { user, signOut } = useAuth();
+  const [items, setItems] = useState<PropertyItem[]>([]);
+
+  const handleDeactivate = async (id: string) => {
+    try {
+      const updated = await deactivateProperty(id);
+      setItems((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      Alert.alert('Inmueble desactivado', 'Ya no aparecerá en búsquedas.');
+    } catch (err) {
+      const msg =
+        err instanceof ApiProblemError ? err.problem.detail : 'No se pudo desactivar.';
+      Alert.alert('Error', msg);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
+    router.replace('/(auth)/role-select');
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.eyebrow}>ARRENDADOR · BOGOTÁ D.C.</Text>
+          <Text style={styles.title}>{user?.fullName ?? 'Mis inmuebles'}</Text>
+        </View>
+        <Pressable onPress={handleSignOut} style={styles.logoutBtn}>
+          <Text style={styles.logoutText}>Salir</Text>
+        </Pressable>
+      </View>
+
+      <Pressable
+        style={styles.publishBtn}
+        onPress={() => router.push('/(landlord)/publish')}
+      >
+        <Text style={styles.publishBtnText}>+ Publicar inmueble en Bogotá</Text>
+      </Pressable>
+
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>
+              Publica tu primer apartamento o casa con coordenadas en Bogotá, reglas claras y
+              encuesta de calidad.
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>
+              {item.type === PropertyType.APARTMENT ? 'Apartamento' : 'Casa'} · {item.neighborhood}
+            </Text>
+            <Text style={styles.cardSub}>{item.address}</Text>
+            <Text style={styles.price}>${item.price.toLocaleString('es-CO')} / mes</Text>
+            <View style={styles.row}>
+              <ScoreBadge score={item.priceQualityScore} verified={item.verified} />
+              {item.status !== PropertyStatus.DEACTIVATED && (
+                <Pressable
+                  style={styles.deactBtn}
+                  onPress={() => handleDeactivate(item.id)}
+                >
+                  <Text style={styles.deactText}>Desactivar</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        )}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F4EFE6', paddingHorizontal: 18, paddingTop: 42 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  eyebrow: { fontSize: 11, fontWeight: '700', color: '#B85A2A' },
+  title: { fontSize: 22, fontWeight: '800', color: '#18272D' },
+  logoutBtn: { backgroundColor: '#18272D', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  logoutText: { color: '#F4EFE6', fontSize: 12, fontWeight: '700' },
+  publishBtn: {
+    backgroundColor: '#B85A2A',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginVertical: 16,
+  },
+  publishBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  emptyBox: {
+    backgroundColor: '#FBF8F3',
+    borderWidth: 1,
+    borderColor: '#D9D2C5',
+    borderRadius: 12,
+    padding: 18,
+  },
+  emptyText: { color: '#4A5960', fontSize: 14, textAlign: 'center' },
+  card: {
+    backgroundColor: '#FBF8F3',
+    borderWidth: 1,
+    borderColor: '#D9D2C5',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+  },
+  cardTitle: { fontSize: 16, fontWeight: '700', color: '#18272D' },
+  cardSub: { fontSize: 12, color: '#4A5960', marginVertical: 3 },
+  price: { fontSize: 14, fontWeight: '700', color: '#B85A2A', marginBottom: 8 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  deactBtn: {
+    borderWidth: 1,
+    borderColor: '#991B1B',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  deactText: { color: '#991B1B', fontSize: 12, fontWeight: '700' },
+});
