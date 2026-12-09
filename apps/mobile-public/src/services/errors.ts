@@ -7,7 +7,7 @@ interface ZodIssueLike {
   code: string;
   path: PropertyKey[];
   message: string;
-  validation?: string;
+  validation?: unknown;
   minimum?: unknown;
   maximum?: unknown;
 }
