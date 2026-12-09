@@ -3,6 +3,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { corsOptions } from './common/cors';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { assertJwtSecrets } from './modules/auth';
 
@@ -11,7 +12,7 @@ async function bootstrap() {
 
   app.useLogger(app.get(Logger));
   app.use(helmet());
-  app.enableCors({ origin: false });
+  app.enableCors(corsOptions(process.env));
   app.setGlobalPrefix('api/v1');
   app.useGlobalFilters(new ProblemDetailsFilter());
 
