@@ -18,6 +18,12 @@ Backend (`apps/backend`):
 - `pnpm prisma:generate`, `pnpm prisma:migrate`
 - `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`
 
+## Database commands
+- Apply migrations: `pnpm --filter @arriendos/backend exec prisma migrate deploy`
+- Seed (idempotent): `pnpm --filter @arriendos/backend exec prisma db seed`
+  (there is no `seed` script; it lives under `prisma.seed`).
+- Tests that need the DB require `.env` sourced: `set -a && source .env && set +a`.
+
 ## Infrastructure
 - `docker compose up -d postgres` → Postgres 16 + PostGIS on :5432 (user/pass/db: arriendos / arriendos_dev_pass / arriendos_db)
 - MinIO service is defined but the image may be unavailable; backend runs without it.
@@ -27,8 +33,10 @@ Backend (`apps/backend`):
 Copy `.env.example` to `.env`. Required: `DATABASE_URL`. Optional: JWT secrets, S3, Gmail, Expo push token.
 
 ## Architecture
-- Modular monolith under `/api/v1`, one module per domain in `apps/backend/src`.
-  Modules are mostly stubs; only the `scoring` domain and the Prisma schema are implemented.
+- Modular monolith under `/api/v1`. Implemented: auth (JWT, refresh rotation, roles), interactions
+  (swipe, likes inbox, decision, history), properties (publish, list, edit, deactivate, swipe-feed),
+  scoring (visibility, property and tenant scores, `POST /tenant/survey`). Still stubs: chat,
+  notifications, leases, moderation, verification, users.
 - Never import another module's internals; use its exported public API/contracts.
 - Domain code under `scoring/domain` and `interactions/domain` stays pure (no imports of
   backend modules/common/infra), enforced by eslint `boundaries/element-types` (RNF-06).
@@ -115,7 +123,7 @@ Copy `.env.example` to `.env`. Required: `DATABASE_URL`. Optional: JWT secrets, 
 In scope, in this order: auth (simple JWT), properties + rules, tenant questionnaire/score,
 swipe/like, landlord inbox (ordered by score) with accept/reject, match + official request
 (single transaction), chat.
-Later, only if time remains: leases, ratings, verification, moderation, push, admin app.
+Then continue with leases, ratings, verification, moderation, push, admin app.
 Admin actions (approve verification, change weights) may be done via API/Swagger.
 Out of scope unless told otherwise: Gmail ingestion, KYC vault, MFA/biometrics,
 screenshot blocking, geospatial zones, data-deletion flow, scale/availability targets.
