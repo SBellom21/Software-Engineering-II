@@ -14,6 +14,9 @@ One short entry each. Add new ones at the end.
   (expo-router 4.0.22 requires `query-string` without declaring it), plus direct deps
   `react-dom`, `react-native-web`, `@babel/runtime` and `query-string` in
   `apps/mobile-public`, and `"web"` in its `app.json` `platforms`. No framework changes.
+  `query-string` must stay on 7.x (CJS): expo-router 4 loads it with `require()` and calls
+  `stringify` on the result; versions 8–10 are ESM-only and break with
+  "queryString.stringify is not a function".
 - **2026-12-03 · Property score recalculation.** Price part (40 pts) compares against the
   neighborhood average only with 5+ comparable AVAILABLE properties; otherwise a fixed
   middle value (26/40). When a publish makes the neighborhood count a multiple of 5, all its
