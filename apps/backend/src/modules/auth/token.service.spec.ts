@@ -1,10 +1,11 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { TokenService } from './token.service';
 
 describe('TokenService', () => {
   let service: TokenService;
   let prisma: {
-    refreshToken: { create: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
+    refreshToken: { create: jest.Mock; findUnique: jest.Mock; update: jest.Mock; updateMany: jest.Mock };
     user: { findUnique: jest.Mock };
   };
   let jwt: { signAsync: jest.Mock };
@@ -18,7 +19,12 @@ describe('TokenService', () => {
 
   beforeEach(() => {
     prisma = {
-      refreshToken: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+      refreshToken: {
+        create: jest.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       user: { findUnique: jest.fn() },
     };
     jwt = { signAsync: jest.fn().mockResolvedValue('access-firmado') };
@@ -162,4 +168,46 @@ describe('TokenService', () => {
       expect(prisma.refreshToken.update).not.toHaveBeenCalled();
     },
   );
+
+  describe('revoke (logout)', () => {
+    const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+    it('revoca por hash del refresh + usuario autenticado + revokedAt null', async () => {
+      await service.revoke('1.token-bruto', '77');
+
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledTimes(1);
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { tokenHash: sha256('1.token-bruto'), userId: BigInt(77), revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+      // Opaco: nunca consulta primero, así que no puede filtrar existencia.
+      expect(prisma.refreshToken.findUnique).not.toHaveBeenCalled();
+      expect(prisma.refreshToken.update).not.toHaveBeenCalled();
+    });
+
+    it('token desconocido o ajeno: resuelve sin error (mismo resultado, count 0)', async () => {
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.revoke('token-que-no-existe', '77')).resolves.toBeUndefined();
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('es idempotente: la segunda llamada repite la misma condición sin lanzar', async () => {
+      await service.revoke('1.token-bruto', '77');
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.revoke('1.token-bruto', '77')).resolves.toBeUndefined();
+
+      const [first, second] = prisma.refreshToken.updateMany.mock.calls;
+      expect(first[0].where).toEqual(second[0].where);
+      expect(second[0].where.revokedAt).toBeNull();
+    });
+
+    it('no acepta el token de OTRO usuario (el where lleva el userId)', async () => {
+      await service.revoke('1.token-bruto', '99');
+
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ userId: BigInt(99) }) }),
+      );
+    });
+  });
 });

@@ -1,11 +1,19 @@
 import { HttpException } from '@nestjs/common';
-import { LoginSchema, PublicRegisterRole, RefreshSchema, RegisterSchema } from '@arriendos/api-types';
+import { HTTP_CODE_METADATA } from '@nestjs/common/constants';
+import {
+  LoginSchema,
+  LogoutSchema,
+  PublicRegisterRole,
+  RefreshSchema,
+  RegisterSchema,
+} from '@arriendos/api-types';
 import { ZodValidationPipe } from '../interactions';
 import { AuthController } from './auth.controller';
+import { JwtAuthGuard } from './jwt-auth.guard';
 
 describe('AuthController', () => {
   let controller: AuthController;
-  let service: { register: jest.Mock; login: jest.Mock; refresh: jest.Mock };
+  let service: { register: jest.Mock; login: jest.Mock; refresh: jest.Mock; logout: jest.Mock };
 
   const DTO = {
     role: PublicRegisterRole.TENANT,
@@ -21,6 +29,7 @@ describe('AuthController', () => {
       register: jest.fn().mockResolvedValue({ id: '77', email: DTO.email, role: 'TENANT' }),
       login: jest.fn().mockResolvedValue({ accessToken: 'a', refreshToken: 'r', tokenType: 'Bearer', expiresIn: 900 }),
       refresh: jest.fn().mockResolvedValue({ accessToken: 'a2', refreshToken: 'r2', tokenType: 'Bearer', expiresIn: 900 }),
+      logout: jest.fn().mockResolvedValue(undefined),
     };
     controller = new AuthController(service as never);
   });
@@ -61,5 +70,38 @@ describe('AuthController', () => {
 
     const pipe = new ZodValidationPipe(RefreshSchema);
     expect(() => pipe.transform({})).toThrow(HttpException);
+  });
+
+  it('logout exige JwtAuthGuard (a nivel de método, login/register/refresh son públicos) y responde 204', async () => {
+    const guards: unknown[] =
+      Reflect.getMetadata('__guards__', AuthController.prototype.logout) ?? [];
+    expect(guards).toEqual(expect.arrayContaining([JwtAuthGuard]));
+    expect(Reflect.getMetadata(HTTP_CODE_METADATA, AuthController.prototype.logout)).toBe(204);
+    expect(Reflect.getMetadata(HTTP_CODE_METADATA, AuthController.prototype.login)).toBeUndefined();
+
+    const tenant = { id: '77', role: 'TENANT', status: 'ACTIVE', verified: false, profileScore: null };
+    const result = await controller.logout(tenant as never, { refreshToken: 'token-bruto' });
+
+    expect(service.logout).toHaveBeenCalledWith({ refreshToken: 'token-bruto' }, '77');
+    expect(result).toBeUndefined();
+  });
+
+  it('logout devuelve la MISMA respuesta 204 haya existido el token o no', async () => {
+    const tenant = { id: '77', role: 'TENANT', status: 'ACTIVE', verified: false, profileScore: null };
+
+    const unknown = await controller.logout(tenant as never, { refreshToken: 'desconocido-000' });
+    service.logout.mockResolvedValue(undefined);
+    const repeated = await controller.logout(tenant as never, { refreshToken: 'desconocido-000' });
+
+    expect(unknown).toBeUndefined();
+    expect(repeated).toBeUndefined();
+  });
+
+  it('el pipe Zod de logout rechaza el body sin refreshToken', () => {
+    const pipe = new ZodValidationPipe(LogoutSchema);
+
+    expect(() => pipe.transform({})).toThrow(HttpException);
+    expect(() => pipe.transform({ refreshToken: 'corto' })).toThrow(HttpException);
+    expect(() => pipe.transform({ refreshToken: 'token-bruto' })).not.toThrow();
   });
 });

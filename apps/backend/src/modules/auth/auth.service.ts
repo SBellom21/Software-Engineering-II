@@ -2,6 +2,7 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import {
   AuthTokens,
   LoginDto,
+  LogoutDto,
   PublicRegisterRole,
   RefreshDto,
   RegisterDto,
@@ -167,5 +168,13 @@ export class AuthService {
   /** POST /auth/refresh: rota el refresh token (revoca el anterior). */
   async refresh(dto: RefreshDto): Promise<AuthTokens> {
     return this.tokens.rotate(dto.refreshToken);
+  }
+
+  /**
+   * POST /auth/logout: revoca el refresh token presentado. Idempotente y sin
+   * revelar si el token existía: responde igual en todos los casos.
+   */
+  async logout(dto: LogoutDto, userId: string): Promise<void> {
+    await this.tokens.revoke(dto.refreshToken, userId);
   }
 }

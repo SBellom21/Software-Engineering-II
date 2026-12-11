@@ -22,6 +22,11 @@ export const RefreshSchema = z.object({
   refreshToken: z.string().min(10).max(512),
 });
 
+/** Logout: el cliente manda el refresh que todavía tiene; la respuesta es 204 igual para todos. */
+export const LogoutSchema = z.object({
+  refreshToken: z.string().min(10).max(512),
+});
+
 export const SelectRoleSchema = z.object({
   selectionToken: z.string().min(10),
   role: z.nativeEnum(PublicRegisterRole),
@@ -47,4 +52,5 @@ export type AuthTokens = z.infer<typeof AuthTokensSchema>;
 export type RegisterDto = z.infer<typeof RegisterSchema>;
 export type LoginDto = z.infer<typeof LoginSchema>;
 export type RefreshDto = z.infer<typeof RefreshSchema>;
+export type LogoutDto = z.infer<typeof LogoutSchema>;
 export type SelectRoleDto = z.infer<typeof SelectRoleSchema>;

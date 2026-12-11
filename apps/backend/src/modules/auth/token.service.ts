@@ -121,4 +121,17 @@ export class TokenService {
       expiresIn: ACCESS_TTL_SECONDS,
     };
   }
+
+  /**
+   * POST /auth/logout: revoca el refresh token presentado si pertenece al
+   * usuario autenticado. Idempotente y opaca: un token desconocido, ajeno o
+   * ya revocado produce exactamente el mismo resultado (updateMany con
+   * count 0), así que la respuesta nunca revela si el token existía.
+   */
+  async revoke(rawToken: string, userId: string, db: PrismaService = this.prisma): Promise<void> {
+    await db.refreshToken.updateMany({
+      where: { tokenHash: sha256(rawToken), userId: BigInt(userId), revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
 }

@@ -38,6 +38,7 @@ function createTokensMock() {
       expiresIn: 900,
     }),
     rotate: jest.fn(),
+    revoke: jest.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -212,6 +213,22 @@ describe('AuthService', () => {
 
       expect(tokens.rotate).toHaveBeenCalledWith('valor-bruto');
       expect(result.accessToken).toBe('a2');
+    });
+  });
+
+  describe('logout', () => {
+    it('delega la revocación al TokenService con el refresh y el usuario autenticado', async () => {
+      await service.logout({ refreshToken: 'valor-bruto' }, '77');
+
+      expect(tokens.revoke).toHaveBeenCalledWith('valor-bruto', '77');
+    });
+
+    it('no lanza ni cambia de respuesta si el token no existía (idempotente)', async () => {
+      tokens.revoke.mockResolvedValue(undefined);
+
+      await expect(service.logout({ refreshToken: 'desconocido' }, '77')).resolves.toBeUndefined();
+      await expect(service.logout({ refreshToken: 'desconocido' }, '77')).resolves.toBeUndefined();
+      expect(tokens.revoke).toHaveBeenCalledTimes(2);
     });
   });
 });
