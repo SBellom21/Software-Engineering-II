@@ -10,6 +10,7 @@ import {
 import { type UserRole, type LoginDto, type RegisterDto, type RegisterResponse } from '@arriendos/api-types';
 import {
   loginRequest,
+  logoutRequest,
   registerRequest,
   restoreSession,
   setUnauthorizedHandler,
@@ -94,6 +95,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback((dto: RegisterDto) => registerRequest(dto), []);
 
   const logout = useCallback(async () => {
+    try {
+      // Antes de borrar lo local: revoca el refresh en el servidor (204 opaco).
+      await logoutRequest();
+    } catch {
+      // Sin red o fallo del servidor: la sesión local se cierra igual.
+    }
     await clearSession();
     setUser(null);
     setStatus('anonymous');

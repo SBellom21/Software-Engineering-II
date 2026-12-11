@@ -178,6 +178,43 @@ export function registerRequest(dto: RegisterDto): Promise<RegisterResponse> {
 }
 
 /**
+ * POST /auth/logout: revoca el refresh token en el servidor ANTES de borrar
+ * lo local. Opaca e idempotente (el servidor responde 204 siempre). Si el
+ * access venció se renueva una vez y se reintenta; cualquier fallo de red se
+ * propaga para que quien llama cierre la sesión local igual.
+ */
+export async function logoutRequest(): Promise<void> {
+  if (!(await getRefreshToken())) {
+    return;
+  }
+
+  const attempt = async (): Promise<number> => {
+    const refreshToken = await getRefreshToken();
+    if (!refreshToken) {
+      return 204;
+    }
+    const headers = { ...JSON_HEADERS };
+    const accessToken = getAccessToken();
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+    const response = await fetch(`${API_URL}/auth/logout`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ refreshToken }),
+    });
+    return response.status;
+  };
+
+  const status = await attempt();
+  if (status === 401) {
+    // Access vencido: se renueva el par y se reintenta con el refresh vigente.
+    await refreshSession();
+    await attempt();
+  }
+}
+
+/**
  * Al arrancar: si hay refresh token guardado, rota la sesión. Devuelve `false`
  * si no había nada guardado; lanza si el refresh falla.
  */
