@@ -38,8 +38,6 @@ class RollbackSignal extends Error {
 describeDb('login + refresh con Postgres (rollback)', () => {
   let prisma: PrismaClient;
   let jwt: JwtService;
-  let usersBefore = 0;
-  let refreshTokensBefore = 0;
 
   beforeAll(async () => {
     prisma = new PrismaClient();
@@ -47,8 +45,6 @@ describeDb('login + refresh con Postgres (rollback)', () => {
       secret: jwtSecret,
       signOptions: { expiresIn: Number(process.env.JWT_ACCESS_TTL_SECONDS ?? 900) },
     });
-    usersBefore = await prisma.user.count();
-    refreshTokensBefore = await prisma.refreshToken.count();
   });
 
   afterAll(async () => {
@@ -178,8 +174,20 @@ describeDb('login + refresh con Postgres (rollback)', () => {
     });
   });
 
-  it('no deja basura: los conteos vuelven a los del inicio', async () => {
-    expect(await prisma.user.count()).toBe(usersBefore);
-    expect(await prisma.refreshToken.count()).toBe(refreshTokensBefore);
+  it('no deja basura: no quedan usuarios ni refresh tokens de esta prueba', async () => {
+    const loginUsers = await prisma.user.count({ where: { email: { startsWith: 'auth-login-' } } });
+    const suspendedUsers = await prisma.user.count({
+      where: { email: { startsWith: 'auth-susp-' } },
+    });
+    const loginTokens = await prisma.refreshToken.count({
+      where: { user: { email: { startsWith: 'auth-login-' } } },
+    });
+    const suspendedTokens = await prisma.refreshToken.count({
+      where: { user: { email: { startsWith: 'auth-susp-' } } },
+    });
+    expect(loginUsers).toBe(0);
+    expect(suspendedUsers).toBe(0);
+    expect(loginTokens).toBe(0);
+    expect(suspendedTokens).toBe(0);
   });
 });

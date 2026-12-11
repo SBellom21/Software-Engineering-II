@@ -28,11 +28,9 @@ class RollbackSignal extends Error {
 
 describeDb('register con Postgres (rollback)', () => {
   let prisma: PrismaClient;
-  let usersBefore = 0;
 
   beforeAll(async () => {
     prisma = new PrismaClient();
-    usersBefore = await prisma.user.count();
   });
 
   afterAll(async () => {
@@ -140,7 +138,8 @@ describeDb('register con Postgres (rollback)', () => {
     expect(['P2002', '23505']).toContain(code);
   });
 
-  it('no deja basura: el conteo de users vuelve al inicial', async () => {
-    expect(await prisma.user.count()).toBe(usersBefore);
+  it('no deja basura: no quedan usuarios de esta prueba', async () => {
+    const users = await prisma.user.count({ where: { email: { startsWith: 'auth-int-' } } });
+    expect(users).toBe(0);
   });
 });

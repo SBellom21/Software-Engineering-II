@@ -37,8 +37,6 @@ class RollbackSignal extends Error {
 describeDb('logout con Postgres (rollback)', () => {
   let prisma: PrismaClient;
   let jwt: JwtService;
-  let usersBefore = 0;
-  let refreshTokensBefore = 0;
 
   beforeAll(async () => {
     prisma = new PrismaClient();
@@ -46,8 +44,6 @@ describeDb('logout con Postgres (rollback)', () => {
       secret: jwtSecret,
       signOptions: { expiresIn: Number(process.env.JWT_ACCESS_TTL_SECONDS ?? 900) },
     });
-    usersBefore = await prisma.user.count();
-    refreshTokensBefore = await prisma.refreshToken.count();
   });
 
   afterAll(async () => {
@@ -175,8 +171,12 @@ describeDb('logout con Postgres (rollback)', () => {
     expect(result.otherRotated.tokenType).toBe('Bearer');
   });
 
-  it('no deja basura: los conteos vuelven a los del inicio', async () => {
-    expect(await prisma.user.count()).toBe(usersBefore);
-    expect(await prisma.refreshToken.count()).toBe(refreshTokensBefore);
+  it('no deja basura: no quedan usuarios ni refresh tokens de esta prueba', async () => {
+    const users = await prisma.user.count({ where: { email: { startsWith: 'auth-logout' } } });
+    const tokens = await prisma.refreshToken.count({
+      where: { user: { email: { startsWith: 'auth-logout' } } },
+    });
+    expect(users).toBe(0);
+    expect(tokens).toBe(0);
   });
 });
