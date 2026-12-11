@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { colors, spacing, typography } from '../theme';
+import { colors, font, space } from '../theme';
 
 interface ScreenProps {
   children: ReactNode;
@@ -59,27 +59,31 @@ export function Screen({ children, title, subtitle, scroll, footer }: ScreenProp
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.bg,
   },
   flex: {
     flex: 1,
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    gap: spacing.md,
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    gap: space.md,
   },
   footer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
+    gap: space.sm,
   },
   title: {
-    ...typography.title,
+    fontSize: font.title,
+    fontWeight: font.weights.bold,
+    color: colors.text,
   },
   subtitle: {
-    ...typography.subtitle,
+    fontSize: font.body,
+    fontWeight: font.weights.regular,
+    color: colors.textMuted,
   },
 });

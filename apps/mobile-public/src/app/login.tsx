@@ -8,7 +8,7 @@ import { Screen } from '../components/Screen';
 import { TextLink } from '../components/TextLink';
 import { useAuth } from '../services/auth-context';
 import { ApiError, errorMessage, zodFieldErrors } from '../services/errors';
-import { colors, spacing, typography } from '../theme';
+import { colors, font, space } from '../theme';
 
 function roleFromParam(value: string | string[] | undefined): PublicRegisterRole {
   const role = Array.isArray(value) ? value[0] : value;
@@ -131,7 +131,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   roles: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: space.sm,
   },
   roleButton: {
     flex: 1,
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.shadowDark,
     backgroundColor: colors.surface,
   },
   roleButtonOn: {
@@ -148,22 +148,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   roleText: {
-    ...typography.body,
-    fontWeight: '600',
+    fontSize: font.body,
+    fontWeight: font.weights.semibold,
     color: colors.text,
   },
   roleTextOn: {
-    color: colors.onPrimary,
+    color: '#FFFFFF',
   },
   formError: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: colors.bg,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.danger,
-    padding: spacing.sm + 4,
+    padding: space.sm + 4,
   },
   formErrorText: {
-    ...typography.caption,
+    fontSize: font.small,
+    fontWeight: font.weights.regular,
     color: colors.danger,
   },
 });

@@ -6,7 +6,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, font, radius, space } from '../theme';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
@@ -52,7 +52,7 @@ export function Button({
     >
       {loading ? (
         <ActivityIndicator
-          color={variant === 'primary' ? colors.onPrimary : colors.primary}
+          color={variant === 'primary' ? '#FFFFFF' : colors.primary}
           accessibilityLabel="Cargando"
         />
       ) : (
@@ -66,14 +66,14 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 48,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
-    ...typography.body,
-    fontWeight: '600',
+    fontSize: font.body,
+    fontWeight: font.weights.semibold,
   },
   pressed: {
     opacity: 0.85,
@@ -85,12 +85,12 @@ const styles = StyleSheet.create({
 
 const variantStyles: Record<Variant, ViewStyle> = {
   primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  danger: { backgroundColor: colors.dangerSurface, borderWidth: 1, borderColor: colors.danger },
+  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.shadowDark },
+  danger: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.danger },
 };
 
 const labelStyles: Record<Variant, { color: string }> = {
-  primary: { color: colors.onPrimary },
+  primary: { color: '#FFFFFF' },
   secondary: { color: colors.text },
   danger: { color: colors.danger },
 };

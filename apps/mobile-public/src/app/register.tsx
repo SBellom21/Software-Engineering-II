@@ -8,7 +8,7 @@ import { Screen } from '../components/Screen';
 import { TextLink } from '../components/TextLink';
 import { useAuth } from '../services/auth-context';
 import { ApiError, errorMessage, zodFieldErrors } from '../services/errors';
-import { colors, spacing, typography } from '../theme';
+import { colors, font, space } from '../theme';
 
 /** Versión de la política de privacidad aceptada en este prototipo. */
 const PRIVACY_POLICY_VERSION = '2026-01';
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: space.sm,
     minHeight: 44,
   },
   checkbox: {
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.shadowDark,
     backgroundColor: colors.surface,
   },
   checkboxOn: {
@@ -204,22 +204,26 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   checkboxLabel: {
-    ...typography.body,
+    fontSize: font.body,
+    fontWeight: font.weights.regular,
+    color: colors.text,
     flex: 1,
   },
   formError: {
-    backgroundColor: colors.dangerSurface,
+    backgroundColor: colors.bg,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.danger,
-    padding: spacing.sm + 4,
+    padding: space.sm + 4,
   },
   formErrorText: {
-    ...typography.caption,
+    fontSize: font.small,
+    fontWeight: font.weights.regular,
     color: colors.danger,
   },
   errorText: {
-    ...typography.caption,
+    fontSize: font.small,
+    fontWeight: font.weights.regular,
     color: colors.danger,
   },
 });

@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, font, radius, space } from '../theme';
 
 interface InputProps extends Omit<TextInputProps, 'style'> {
   label: string;
@@ -18,7 +18,7 @@ export function Input({ label, error, hint, ...props }: InputProps) {
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={hint}
-        placeholderTextColor={colors.disabled}
+        placeholderTextColor={colors.textMuted}
         style={[styles.input, error ? styles.inputError : null]}
         {...props}
       />
@@ -33,26 +33,30 @@ export function Input({ label, error, hint, ...props }: InputProps) {
 
 const styles = StyleSheet.create({
   field: {
-    gap: spacing.xs,
+    gap: space.xs,
   },
   label: {
-    ...typography.label,
+    fontSize: font.small,
+    fontWeight: font.weights.semibold,
+    color: colors.text,
   },
   input: {
-    ...typography.body,
+    fontSize: font.body,
+    fontWeight: font.weights.regular,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.shadowDark,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm + 2,
     minHeight: 44,
   },
   inputError: {
     borderColor: colors.danger,
   },
   error: {
-    ...typography.caption,
+    fontSize: font.small,
+    fontWeight: font.weights.regular,
     color: colors.danger,
   },
 });

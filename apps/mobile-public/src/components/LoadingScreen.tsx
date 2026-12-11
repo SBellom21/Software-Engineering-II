@@ -1,5 +1,5 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, typography } from '../theme';
+import { colors, font, space } from '../theme';
 
 /** Pantalla neutra mientras se restaura la sesión (estado "cargando"). */
 export function LoadingScreen({ label = 'Cargando sesión…' }: { label?: string }) {
@@ -16,11 +16,13 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.background,
-    padding: spacing.lg,
+    gap: space.md,
+    backgroundColor: colors.bg,
+    padding: space.lg,
   },
   text: {
-    ...typography.subtitle,
+    fontSize: font.body,
+    fontWeight: font.weights.regular,
+    color: colors.textMuted,
   },
 });

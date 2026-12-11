@@ -5,7 +5,7 @@ import { Button } from './Button';
 import { LoadingScreen } from './LoadingScreen';
 import { Screen } from './Screen';
 import { useAuth } from '../services/auth-context';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, font, radius, space } from '../theme';
 
 interface RoleHomeProps {
   /** Rol que esta pantalla representa (TENANT o LANDLORD). */
@@ -65,13 +65,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.shadowDark,
     backgroundColor: colors.surface,
-    padding: spacing.lg,
+    padding: space.lg,
     minHeight: 160,
   },
   placeholderText: {
-    ...typography.subtitle,
+    fontSize: font.body,
+    fontWeight: font.weights.regular,
+    color: colors.textMuted,
     textAlign: 'center',
   },
 });

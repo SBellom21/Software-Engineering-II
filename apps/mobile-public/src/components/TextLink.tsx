@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, typography } from '../theme';
+import { colors, font } from '../theme';
 
 interface TextLinkProps {
   label: string;
@@ -29,9 +29,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   text: {
-    ...typography.body,
+    fontSize: font.body,
+    fontWeight: font.weights.semibold,
     color: colors.primary,
-    fontWeight: '600',
     textAlign: 'center',
   },
 });
