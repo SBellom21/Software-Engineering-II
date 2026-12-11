@@ -1,19 +1,29 @@
 import { PublicRegisterRole, LoginSchema } from '@arriendos/api-types';
+import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
+import { NeuSurface } from '../components/NeuSurface';
 import { Screen } from '../components/Screen';
 import { TextLink } from '../components/TextLink';
 import { useAuth } from '../services/auth-context';
-import { ApiError, errorMessage, zodFieldErrors } from '../services/errors';
-import { colors, font, space } from '../theme';
+import { ApiError, errorMessage, serverFieldFor, zodFieldErrors } from '../services/errors';
+import { colors, font, radius, space } from '../theme';
 
 function roleFromParam(value: string | string[] | undefined): PublicRegisterRole {
   const role = Array.isArray(value) ? value[0] : value;
   return role === PublicRegisterRole.LANDLORD ? PublicRegisterRole.LANDLORD : PublicRegisterRole.TENANT;
 }
+
+/** Esquemas por campo para validar al perder el foco. */
+const FIELD_SCHEMAS = {
+  email: LoginSchema.pick({ email: true }),
+  password: LoginSchema.pick({ password: true }),
+};
+
+type FieldKey = keyof typeof FIELD_SCHEMAS;
 
 export default function LoginScreen() {
   const params = useLocalSearchParams<{ role?: string; registered?: string }>();
@@ -34,6 +44,25 @@ export default function LoginScreen() {
     return <Redirect href={user.role === 'LANDLORD' ? '/landlord' : '/tenant'} />;
   }
 
+  const setFieldError = (field: string, message?: string) => {
+    setFieldErrors((current) => {
+      const next = { ...current };
+      if (message) {
+        next[field] = message;
+      } else {
+        delete next[field];
+      }
+      return next;
+    });
+  };
+
+  /** Valida un campo al perder el foco (misma regla que en el envío). */
+  const validateField = (field: FieldKey) => {
+    const value = field === 'email' ? email.trim().toLowerCase() : password;
+    const parsed = FIELD_SCHEMAS[field].safeParse({ [field]: value });
+    setFieldError(field, parsed.success ? undefined : zodFieldErrors(parsed.error)[field]);
+  };
+
   const onSubmit = async () => {
     setFormError(null);
     const parsed = LoginSchema.safeParse({
@@ -52,11 +81,23 @@ export default function LoginScreen() {
       await login(parsed.data);
       router.replace(role === PublicRegisterRole.LANDLORD ? '/landlord' : '/tenant');
     } catch (error) {
-      setFormError(error instanceof ApiError ? error.message : errorMessage(undefined));
+      if (error instanceof ApiError) {
+        const field = serverFieldFor(error.code);
+        if (field) {
+          setFieldError(field, error.message);
+        } else {
+          setFormError(error.message);
+        }
+      } else {
+        setFormError(errorMessage(undefined));
+      }
     } finally {
       setSubmitting(false);
     }
   };
+
+  const roleLabel = (option: PublicRegisterRole) =>
+    option === PublicRegisterRole.TENANT ? 'Inquilino' : 'Arrendador';
 
   return (
     <Screen
@@ -79,6 +120,7 @@ export default function LoginScreen() {
     >
       {formError ? (
         <View accessibilityLiveRegion="polite" style={styles.formError}>
+          <Ionicons name="alert-circle" size={18} color={colors.danger} />
           <Text style={styles.formErrorText}>{formError}</Text>
         </View>
       ) : null}
@@ -90,14 +132,26 @@ export default function LoginScreen() {
             <Pressable
               key={option}
               accessibilityRole="button"
-              accessibilityLabel={option === PublicRegisterRole.TENANT ? 'Inquilino' : 'Arrendador'}
+              accessibilityLabel={roleLabel(option)}
               accessibilityState={{ selected: active }}
               onPress={() => setSelectedRole(option)}
-              style={[styles.roleButton, active ? styles.roleButtonOn : null]}
+              style={({ pressed }) => [styles.rolePress, pressed ? styles.rolePressed : null]}
             >
-              <Text style={[styles.roleText, active ? styles.roleTextOn : null]}>
-                {option === PublicRegisterRole.TENANT ? 'Inquilino' : 'Arrendador'}
-              </Text>
+              {({ pressed }) => (
+                <NeuSurface
+                  variant={active || pressed ? 'pressed' : 'raised'}
+                  radius={radius.pill}
+                  border={active ? { width: 2, color: colors.secondary } : undefined}
+                  style={styles.roleChip}
+                >
+                  {active ? (
+                    <Ionicons name="checkmark" size={16} color={colors.secondary} />
+                  ) : null}
+                  <Text style={[styles.roleText, active ? styles.roleTextOn : null]}>
+                    {roleLabel(option)}
+                  </Text>
+                </NeuSurface>
+              )}
             </Pressable>
           );
         })}
@@ -106,7 +160,11 @@ export default function LoginScreen() {
       <Input
         label="Correo electrónico"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(text) => {
+          setEmail(text);
+          setFieldError('email');
+        }}
+        onBlur={() => validateField('email')}
         error={fieldErrors.email}
         keyboardType="email-address"
         autoCapitalize="none"
@@ -117,7 +175,11 @@ export default function LoginScreen() {
       <Input
         label="Contraseña"
         value={password}
-        onChangeText={setPassword}
+        onChangeText={(text) => {
+          setPassword(text);
+          setFieldError('password');
+        }}
+        onBlur={() => validateField('password')}
         error={fieldErrors.password}
         secureTextEntry
         autoComplete="password"
@@ -133,19 +195,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: space.sm,
   },
-  roleButton: {
+  rolePress: {
     flex: 1,
-    minHeight: 44,
+  },
+  rolePressed: {
+    opacity: 0.95,
+  },
+  roleChip: {
+    minHeight: 48,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.shadowDark,
-    backgroundColor: colors.surface,
-  },
-  roleButtonOn: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
+    gap: space.xs,
+    paddingHorizontal: space.sm,
   },
   roleText: {
     fontSize: font.body,
@@ -153,16 +215,20 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   roleTextOn: {
-    color: '#FFFFFF',
+    color: colors.secondary,
   },
   formError: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
     backgroundColor: colors.bg,
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.danger,
     padding: space.sm + 4,
   },
   formErrorText: {
+    flex: 1,
     fontSize: font.small,
     fontWeight: font.weights.regular,
     color: colors.danger,

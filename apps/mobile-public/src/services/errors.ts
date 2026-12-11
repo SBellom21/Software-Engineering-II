@@ -35,6 +35,18 @@ const MESSAGES: Record<string, string> = {
 
 const GENERIC_MESSAGE = 'Ocurrió un error. Inténtalo de nuevo.';
 
+/** Errores del servidor que corresponden a un campo concreto del formulario. */
+const SERVER_FIELD: Record<string, string> = {
+  AUTH_INVALID_CREDENTIALS: 'password',
+  BR_29_DUPLICATE_ROLE_ACCOUNT: 'email',
+  BR_27_UNDERAGE_USER: 'birthDate',
+};
+
+/** Campo que debe mostrar el error del servidor; null = error de formulario. */
+export function serverFieldFor(code: string): string | null {
+  return SERVER_FIELD[code] ?? null;
+}
+
 export function errorMessage(code: string | undefined): string {
   if (!code) {
     return GENERIC_MESSAGE;

@@ -1,6 +1,6 @@
 import { PublicRegisterRole } from '@arriendos/api-types';
 import { Redirect, router } from 'expo-router';
-import { Button } from '../components/Button';
+import { ChoiceCard } from '../components/ChoiceCard';
 import { Screen } from '../components/Screen';
 import { TextLink } from '../components/TextLink';
 import { useAuth } from '../services/auth-context';
@@ -34,14 +34,17 @@ export default function RoleScreen() {
         />
       }
     >
-      <Button
-        label="Buscar un arriendo"
+      <ChoiceCard
+        title="Buscar un arriendo"
+        description="Encuentra apartamentos para ti."
+        icon="search"
         accessibilityHint="Continúa con el registro como inquilino"
         onPress={() => goToRegister(PublicRegisterRole.TENANT)}
       />
-      <Button
-        label="Publicar un arriendo"
-        variant="secondary"
+      <ChoiceCard
+        title="Publicar un arriendo"
+        description="Publica tu apartamento y responde solicitudes."
+        icon="home"
         accessibilityHint="Continúa con el registro como arrendador"
         onPress={() => goToRegister(PublicRegisterRole.LANDLORD)}
       />
