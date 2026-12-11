@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
   text: {
     fontSize: font.body,
     fontWeight: font.weights.semibold,
-    color: colors.primary,
+    color: colors.secondary,
     textAlign: 'center',
   },
 });

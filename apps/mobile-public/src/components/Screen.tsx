@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { colors, font, space } from '../theme';
+import { colors, font, maxContentWidth, space } from '../theme';
 
 interface ScreenProps {
   children: ReactNode;
@@ -20,7 +20,10 @@ interface ScreenProps {
   footer?: ReactNode;
 }
 
-/** Contenedor común: fondo, safe area, teclado y cabecera accesible. */
+/**
+ * Contenedor común: fondo `bg`, columna centrada de máximo 480px, safe area,
+ * teclado (scroll con el teclado) y cabecera accesible.
+ */
 export function Screen({ children, title, subtitle, scroll, footer }: ScreenProps) {
   const body = (
     <>
@@ -66,11 +69,18 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
+    width: '100%',
+    maxWidth: maxContentWidth,
+    alignSelf: 'center',
     paddingHorizontal: space.lg,
     paddingTop: space.lg,
+    paddingBottom: space.lg,
     gap: space.md,
   },
   footer: {
+    width: '100%',
+    maxWidth: maxContentWidth,
+    alignSelf: 'center',
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
     paddingBottom: space.md,

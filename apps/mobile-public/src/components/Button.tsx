@@ -6,22 +6,27 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { NeuSurface } from './NeuSurface';
 import { colors, font, radius, space } from '../theme';
 
-type Variant = 'primary' | 'secondary' | 'danger';
+type Variant = 'primary' | 'secondary';
 
 interface ButtonProps {
   label: string;
   onPress: () => void;
   variant?: Variant;
   disabled?: boolean;
+  /** Muestra el spinner y bloquea el doble envío mientras dura la petición. */
   loading?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
 }
 
-/** Botón con rol, etiqueta y estado accesibles; área táctil de 44pt. */
+/**
+ * Botón pill con NeuSurface (raised; pressed = depth menor + `primaryPressed`
+ * en el primario). Min height 48; el estado `loading` desactiva el press.
+ */
 export function Button({
   label,
   onPress,
@@ -34,6 +39,13 @@ export function Button({
 }: ButtonProps) {
   const inactive = disabled || loading;
 
+  const handlePress = () => {
+    if (inactive) {
+      return;
+    }
+    onPress();
+  };
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,31 +53,52 @@ export function Button({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
-      onPress={onPress}
+      onPress={handlePress}
       style={({ pressed }) => [
-        styles.base,
-        variantStyles[variant],
+        styles.press,
         pressed && !inactive ? styles.pressed : null,
         inactive ? styles.inactive : null,
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator
-          color={variant === 'primary' ? '#FFFFFF' : colors.primary}
-          accessibilityLabel="Cargando"
-        />
-      ) : (
-        <Text style={[styles.label, labelStyles[variant]]}>{label}</Text>
-      )}
+      {({ pressed }) => {
+        const isPressed = Boolean(pressed) && !inactive;
+        const primary = variant === 'primary';
+        const background = primary
+          ? isPressed
+            ? colors.primaryPressed
+            : colors.primary
+          : colors.surface;
+        return (
+          <NeuSurface
+            variant={isPressed ? 'pressed' : 'raised'}
+            radius={radius.pill}
+            background={background}
+            style={styles.content}
+          >
+            {loading ? (
+              <ActivityIndicator
+                color={primary ? '#FFFFFF' : colors.secondary}
+                accessibilityLabel="Cargando"
+              />
+            ) : (
+              <Text style={[styles.label, primary ? styles.labelPrimary : styles.labelSecondary]}>
+                {label}
+              </Text>
+            )}
+          </NeuSurface>
+        );
+      }}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  base: {
+  press: {
+    width: '100%',
+  },
+  content: {
     minHeight: 48,
-    borderRadius: radius.md,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     alignItems: 'center',
@@ -73,24 +106,19 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: font.body,
-    fontWeight: font.weights.semibold,
+    fontWeight: font.weights.bold,
+    textAlign: 'center',
+  },
+  labelPrimary: {
+    color: '#FFFFFF',
+  },
+  labelSecondary: {
+    color: colors.secondary,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.95,
   },
   inactive: {
     opacity: 0.6,
   },
 });
-
-const variantStyles: Record<Variant, ViewStyle> = {
-  primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.shadowDark },
-  danger: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.danger },
-};
-
-const labelStyles: Record<Variant, { color: string }> = {
-  primary: { color: '#FFFFFF' },
-  secondary: { color: colors.text },
-  danger: { color: colors.danger },
-};
