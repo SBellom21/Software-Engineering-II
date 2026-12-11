@@ -78,7 +78,7 @@ export function Button({
           >
             {loading ? (
               <ActivityIndicator
-                color={primary ? '#FFFFFF' : colors.secondary}
+                color={primary ? colors.onPrimary : colors.secondary}
                 accessibilityLabel="Cargando"
               />
             ) : (
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   labelPrimary: {
-    color: '#FFFFFF',
+    color: colors.onPrimary,
   },
   labelSecondary: {
     color: colors.secondary,

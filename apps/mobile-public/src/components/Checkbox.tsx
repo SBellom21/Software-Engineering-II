@@ -27,7 +27,7 @@ export function Checkbox({ label, checked, onChange, error, disabled = false }: 
         style={styles.row}
       >
         <NeuSurface variant="pressed" radius={radius.sm} background={checked ? colors.secondary : colors.surface} style={styles.box}>
-          {checked ? <Ionicons name="checkmark" size={16} color="#FFFFFF" /> : null}
+          {checked ? <Ionicons name="checkmark" size={16} color={colors.onPrimary} /> : null}
         </NeuSurface>
         <Text style={styles.label}>{label}</Text>
       </Pressable>

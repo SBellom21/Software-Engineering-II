@@ -12,6 +12,7 @@ export const colors = {
   shadowDark: 'rgba(163,177,198,0.65)',
   shadowLight: 'rgba(255,255,255,0.95)',
   focus: '#7C3AED',
+  onPrimary: '#FFFFFF',
 } as const;
 
 export const radius = { sm: 12, md: 18, lg: 28, pill: 999 } as const;
