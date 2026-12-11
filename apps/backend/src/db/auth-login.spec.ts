@@ -39,6 +39,7 @@ describeDb('login + refresh con Postgres (rollback)', () => {
   let prisma: PrismaClient;
   let jwt: JwtService;
   let usersBefore = 0;
+  let refreshTokensBefore = 0;
 
   beforeAll(async () => {
     prisma = new PrismaClient();
@@ -47,6 +48,7 @@ describeDb('login + refresh con Postgres (rollback)', () => {
       signOptions: { expiresIn: Number(process.env.JWT_ACCESS_TTL_SECONDS ?? 900) },
     });
     usersBefore = await prisma.user.count();
+    refreshTokensBefore = await prisma.refreshToken.count();
   });
 
   afterAll(async () => {
@@ -176,8 +178,8 @@ describeDb('login + refresh con Postgres (rollback)', () => {
     });
   });
 
-  it('no deja basura: el conteo de users vuelve al inicial', async () => {
+  it('no deja basura: los conteos vuelven a los del inicio', async () => {
     expect(await prisma.user.count()).toBe(usersBefore);
-    expect(await prisma.refreshToken.count()).toBe(0);
+    expect(await prisma.refreshToken.count()).toBe(refreshTokensBefore);
   });
 });
