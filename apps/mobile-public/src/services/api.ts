@@ -1,8 +1,10 @@
 import {
   AuthTokensSchema,
+  MeResponseSchema,
   RegisterResponseSchema,
   type AuthTokens,
   type LoginDto,
+  type MeResponse,
   type RegisterDto,
   type RegisterResponse,
 } from '@arriendos/api-types';
@@ -175,6 +177,11 @@ export function registerRequest(dto: RegisterDto): Promise<RegisterResponse> {
     { method: 'POST', body: dto, auth: false },
     RegisterResponseSchema,
   );
+}
+
+/** GET /users/me: perfil del autenticado; profileScore null = sin cuestionario (BR-19). */
+export function meRequest(): Promise<MeResponse> {
+  return request<MeResponse>('/users/me', {}, MeResponseSchema);
 }
 
 /**

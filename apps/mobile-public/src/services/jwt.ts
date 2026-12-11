@@ -2,8 +2,8 @@ import { UserRole } from '@arriendos/api-types';
 
 /**
  * Claims del access token emitido por el backend (TokenService):
- * `sub` (id como string), `role` y `tokenVersion`. El rol viaja en el token,
- * así que no hace falta un endpoint /me.
+ * `sub` (id como string), `role` y `tokenVersion`. El rol viaja en el token;
+ * el perfil completo (fullName, profileScore) se lee con GET /users/me.
  *
  * Decodificación sin dependencias: `atob` es nativo en Hermes desde RN 0.74
  * (la app usa RN 0.76) y en todos los navegadores. No se verifica la firma

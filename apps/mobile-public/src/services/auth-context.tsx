@@ -7,16 +7,22 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { type UserRole, type LoginDto, type RegisterDto, type RegisterResponse } from '@arriendos/api-types';
+import {
+  type UserRole,
+  type LoginDto,
+  type RegisterDto,
+  type RegisterResponse,
+} from '@arriendos/api-types';
 import {
   loginRequest,
   logoutRequest,
+  meRequest,
   registerRequest,
   restoreSession,
   setUnauthorizedHandler,
 } from './api';
 import { ApiError } from './errors';
-import { decodeAccessToken } from './jwt';
+import { decodeAccessToken, type AccessTokenClaims } from './jwt';
 import { clearSession, getAccessToken } from './token-storage';
 
 /** `loading` = restaurando sesión guardada; no se debe pintar ninguna pantalla. */
@@ -25,6 +31,12 @@ export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 export interface AuthUser {
   id: string;
   role: UserRole;
+  /** Nombre del perfil (GET /users/me); null si la llamada falló. */
+  fullName: string | null;
+  /** BR-19: null = el inquilino todavía no responde el cuestionario. */
+  profileScore: number | null;
+  /** false = el perfil no se pudo leer; no se usa para el filtro del cuestionario. */
+  profileReady: boolean;
 }
 
 interface AuthContextValue {
@@ -33,17 +45,43 @@ interface AuthContextValue {
   login: (dto: LoginDto) => Promise<void>;
   register: (dto: RegisterDto) => Promise<RegisterResponse>;
   logout: () => Promise<void>;
+  /** Vuelve a leer GET /users/me (p. ej. tras enviar el cuestionario). Lanza si falla. */
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function sessionFromToken(): AuthUser | null {
+function sessionFromToken(): AccessTokenClaims | null {
   const token = getAccessToken();
   if (!token) {
     return null;
   }
-  const claims = decodeAccessToken(token);
-  return claims ? { id: claims.sub, role: claims.role } : null;
+  return decodeAccessToken(token);
+}
+
+/**
+ * Perfil del usuario. Si GET /users/me falla (red caída) la sesión se mantiene
+ * con datos parciales: profileReady en false avisa de que no hay puntaje confiable.
+ */
+async function loadProfile(claims: AccessTokenClaims): Promise<AuthUser> {
+  try {
+    const profile = await meRequest();
+    return {
+      id: profile.id,
+      role: profile.role,
+      fullName: profile.fullName,
+      profileScore: profile.profileScore,
+      profileReady: true,
+    };
+  } catch {
+    return {
+      id: claims.sub,
+      role: claims.role,
+      fullName: null,
+      profileScore: null,
+      profileReady: false,
+    };
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -67,7 +105,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) {
           return;
         }
-        const session = restored ? sessionFromToken() : null;
+        const claims = restored ? sessionFromToken() : null;
+        const session = claims ? await loadProfile(claims) : null;
+        if (cancelled) {
+          return;
+        }
         setUser(session);
         setStatus(session ? 'authenticated' : 'anonymous');
       } catch {
@@ -83,16 +125,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (dto: LoginDto) => {
     const tokens = await loginRequest(dto);
-    const session = decodeAccessToken(tokens.accessToken);
-    if (!session) {
+    const claims = decodeAccessToken(tokens.accessToken);
+    if (!claims) {
       await clearSession();
       throw new ApiError(401, 'AUTH_TOKEN_INVALID');
     }
-    setUser({ id: session.sub, role: session.role });
+    setUser(await loadProfile(claims));
     setStatus('authenticated');
   }, []);
 
   const register = useCallback((dto: RegisterDto) => registerRequest(dto), []);
+
+  const refreshProfile = useCallback(async () => {
+    const claims = sessionFromToken();
+    if (!claims) {
+      throw new ApiError(401, 'AUTH_REQUIRED');
+    }
+    const profile = await meRequest();
+    setUser({
+      id: profile.id,
+      role: profile.role,
+      fullName: profile.fullName,
+      profileScore: profile.profileScore,
+      profileReady: true,
+    });
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -107,8 +164,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, login, register, logout }),
-    [status, user, login, register, logout],
+    () => ({ status, user, login, register, logout, refreshProfile }),
+    [status, user, login, register, logout, refreshProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
