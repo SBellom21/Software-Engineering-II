@@ -31,6 +31,7 @@ colors: {
   textMuted: '#4B5563',   // 6.5:1 on bg
   primary: '#E11D48',     // rose: like, match, primary CTA. White text = 4.7:1
   primaryPressed: '#BE123C',
+  onPrimary: '#FFFFFF',   // text and icons on primary/secondary fills
   secondary: '#7C3AED',   // violet: links, selected tabs, scores. White text = 5.7:1
   success: '#047857', danger: '#B91C1C',
   shadowDark: 'rgba(163,177,198,0.65)',
