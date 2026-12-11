@@ -108,6 +108,7 @@ export default function LoginScreen() {
           : 'Las cuentas de inquilino y arrendador son independientes.'
       }
       scroll
+      inlineFooter
       footer={
         <>
           <Button label="Ingresar" onPress={onSubmit} loading={submitting} />

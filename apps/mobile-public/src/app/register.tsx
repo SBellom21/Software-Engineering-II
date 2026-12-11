@@ -129,6 +129,7 @@ export default function RegisterScreen() {
       title={role === PublicRegisterRole.TENANT ? 'Crear cuenta de inquilino' : 'Crear cuenta de arrendador'}
       subtitle={registered === '1' ? 'Cuenta creada. Ahora inicia sesión.' : 'Tus datos se guardan con tu rol seleccionado.'}
       scroll
+      inlineFooter
       footer={
         <>
           <Button label="Crear cuenta" onPress={onSubmit} loading={submitting} />
