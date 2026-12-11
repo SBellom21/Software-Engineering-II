@@ -16,7 +16,8 @@ export default function RoleScreen() {
     return null;
   }
   if (status === 'authenticated' && user) {
-    return <Redirect href={user.role === 'LANDLORD' ? '/landlord' : '/tenant'} />;
+    // La puerta de / decide entre home y cuestionario (BR-19).
+    return <Redirect href="/" />;
   }
 
   const goToRegister = (role: PublicRegisterRole) => {

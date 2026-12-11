@@ -41,7 +41,8 @@ export default function LoginScreen() {
     return null;
   }
   if (status === 'authenticated' && user) {
-    return <Redirect href={user.role === 'LANDLORD' ? '/landlord' : '/tenant'} />;
+    // La puerta de / decide entre home y cuestionario (BR-19).
+    return <Redirect href="/" />;
   }
 
   const setFieldError = (field: string, message?: string) => {
@@ -79,7 +80,7 @@ export default function LoginScreen() {
     setSubmitting(true);
     try {
       await login(parsed.data);
-      router.replace(role === PublicRegisterRole.LANDLORD ? '/landlord' : '/tenant');
+      router.replace('/');
     } catch (error) {
       if (error instanceof ApiError) {
         const field = serverFieldFor(error.code);

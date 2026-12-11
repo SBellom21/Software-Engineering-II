@@ -30,7 +30,8 @@ export function RoleHome({ role, title, description }: RoleHomeProps) {
     return <Redirect href="/" />;
   }
   if (user.role !== role) {
-    return <Redirect href={user.role === UserRole.LANDLORD ? '/landlord' : '/tenant'} />;
+    // Vuelve a la puerta / para que aplique el filtro del cuestionario (BR-19).
+    return <Redirect href="/" />;
   }
 
   const onLogout = async () => {

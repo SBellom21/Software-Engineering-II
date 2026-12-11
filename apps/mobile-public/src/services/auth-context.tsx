@@ -46,7 +46,7 @@ interface AuthContextValue {
   register: (dto: RegisterDto) => Promise<RegisterResponse>;
   logout: () => Promise<void>;
   /** Vuelve a leer GET /users/me (p. ej. tras enviar el cuestionario). Lanza si falla. */
-  refreshProfile: () => Promise<void>;
+  refreshProfile: (fallbackScore?: number) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -136,20 +136,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback((dto: RegisterDto) => registerRequest(dto), []);
 
-  const refreshProfile = useCallback(async () => {
-    const claims = sessionFromToken();
-    if (!claims) {
-      throw new ApiError(401, 'AUTH_REQUIRED');
-    }
-    const profile = await meRequest();
-    setUser({
-      id: profile.id,
-      role: profile.role,
-      fullName: profile.fullName,
-      profileScore: profile.profileScore,
-      profileReady: true,
-    });
-  }, []);
+  /**
+   * Vuelve a leer GET /users/me. `fallbackScore` se aplica si la llamada
+   * falla (p. ej. red caída tras enviar el cuestionario): evita que el filtro
+   * BR-19 vuelva a enviar al inquilino a contestarlo.
+   */
+  const refreshProfile = useCallback(
+    async (fallbackScore?: number) => {
+      const claims = sessionFromToken();
+      if (!claims) {
+        throw new ApiError(401, 'AUTH_REQUIRED');
+      }
+      try {
+        const profile = await meRequest();
+        setUser({
+          id: profile.id,
+          role: profile.role,
+          fullName: profile.fullName,
+          profileScore: profile.profileScore,
+          profileReady: true,
+        });
+      } catch (error) {
+        if (fallbackScore === undefined) {
+          throw error;
+        }
+        setUser((current) =>
+          current
+            ? { ...current, profileScore: fallbackScore, profileReady: true }
+            : current,
+        );
+      }
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
     try {

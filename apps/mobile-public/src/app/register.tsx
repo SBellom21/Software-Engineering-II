@@ -54,7 +54,8 @@ export default function RegisterScreen() {
     return null;
   }
   if (status === 'authenticated' && user) {
-    return <Redirect href={user.role === 'LANDLORD' ? '/landlord' : '/tenant'} />;
+    // La puerta de / decide entre home y cuestionario (BR-19).
+    return <Redirect href="/" />;
   }
 
   const setFieldError = (field: string, message?: string) => {
