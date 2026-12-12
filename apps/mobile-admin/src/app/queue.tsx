@@ -101,8 +101,14 @@ export default function AdminQueueScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Cola KYC ({items.length})</Text>
         <View style={{ flexDirection: 'row', gap: 12 }}>
+          <Pressable onPress={() => router.push('/moderation')}>
+            <Text style={styles.action}>Moderación</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push('/weights')}>
+            <Text style={styles.action}>Pesos</Text>
+          </Pressable>
           <Pressable onPress={load}>
-            <Text style={styles.action}>Actualizar</Text>
+            <Text style={styles.action}>↻</Text>
           </Pressable>
           <Pressable
             onPress={() => {

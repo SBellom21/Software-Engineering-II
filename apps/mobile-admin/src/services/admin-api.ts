@@ -2,8 +2,10 @@ import {
   AdminLoginDto,
   AdminMfaVerifyDto,
   DomainErrorCode,
+  ModerateUserDto,
   ProblemDetails,
   ReviewVerificationDto,
+  UpdateRankingWeightsDto,
   VerificationStatus,
   VerificationTarget,
 } from '@arriendos/api-types';
@@ -33,7 +35,7 @@ export class AdminProblemError extends Error {
 
 async function adminRequest<T>(
   path: string,
-  options: { method?: 'GET' | 'POST'; body?: unknown; auth?: boolean } = {},
+  options: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown; auth?: boolean } = {},
 ): Promise<T> {
   const { method = 'GET', body, auth = true } = options;
   const headers: Record<string, string> = {
@@ -124,4 +126,43 @@ export function reviewVerification(requestId: string, dto: ReviewVerificationDto
     `/admin/verifications/${requestId}/review`,
     { method: 'POST', body: dto },
   );
+}
+
+export interface AdminReportItem {
+  id: string;
+  reason: string;
+  status: string;
+  createdAt: string;
+  reporter: { id: string; fullName: string; email: string };
+  reported: { id: string; fullName: string; email: string; role: string; status: string };
+}
+
+export interface RankingWeightsItem {
+  id: string | null;
+  scoreWeight: number;
+  verifiedBonus: number;
+  starsWeight: number;
+  updatedAt: string | null;
+}
+
+export function fetchAdminReports() {
+  return adminRequest<{ items: AdminReportItem[] }>('/admin/reports');
+}
+
+export function moderateUserAccount(userId: string, dto: ModerateUserDto) {
+  return adminRequest<{ userId: string; status: string; reason: string }>(
+    `/admin/users/${userId}/moderate`,
+    { method: 'POST', body: dto },
+  );
+}
+
+export function fetchRankingWeights() {
+  return adminRequest<RankingWeightsItem>('/admin/ranking-weights');
+}
+
+export function updateRankingWeights(dto: UpdateRankingWeightsDto) {
+  return adminRequest<RankingWeightsItem>('/admin/ranking-weights', {
+    method: 'PUT',
+    body: dto,
+  });
 }

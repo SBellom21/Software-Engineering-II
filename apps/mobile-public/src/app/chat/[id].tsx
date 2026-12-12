@@ -144,7 +144,16 @@ export default function ChatScreen() {
           <Text style={styles.backText}>← Volver</Text>
         </Pressable>
         <Text style={styles.title}>Solicitud #{requestId}</Text>
-        <Text style={styles.status}>{wsConnected ? '● En vivo' : '○ Modo REST'}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Pressable
+            onPress={() =>
+              router.push({ pathname: '/leases', params: { officialRequestId: requestId } })
+            }
+          >
+            <Text style={styles.backText}>Arriendo</Text>
+          </Pressable>
+          <Text style={styles.status}>{wsConnected ? '● Vivo' : '○ REST'}</Text>
+        </View>
       </View>
 
       {showDisclaimer && (

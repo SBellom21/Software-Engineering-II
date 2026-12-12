@@ -53,6 +53,13 @@ export class ChatGateway implements OnGatewayConnection {
     }
 
     (client.data as SocketUserData).userId = user.id;
+    await client.join(`user:${user.id.toString()}`);
+  }
+
+  emitAccountRevoked(userId: bigint, reason: string): void {
+    const room = `user:${userId.toString()}`;
+    this.server?.to(room).emit('account:revoked', { reason });
+    this.server?.in(room).disconnectSockets(true);
   }
 
   @SubscribeMessage('chat:join')

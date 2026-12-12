@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   DomainErrorCode,
   TenantSurveyAnswers,
+  UpdateRankingWeightsDto,
 } from '@arriendos/api-types';
 import { Prisma, SurveyTarget } from '@prisma/client';
 import { DomainException } from '../../common/Exceptions/domain.exception';
@@ -56,6 +57,55 @@ export class ScoringService {
       profileScore: resultingScore,
       scoringModelVersion: activeModel.version,
       completedAt: surveyResponse.completedAt.toISOString(),
+    };
+  }
+
+  async getActiveRankingWeights() {
+    const row = await this.prisma.rankingWeight.findFirst({ where: { active: true } });
+    return {
+      id: row?.id.toString() ?? null,
+      scoreWeight: row ? Number(row.scoreWeight) : 1,
+      verifiedBonus: row ? Number(row.verifiedBonus) : 15,
+      starsWeight: row ? Number(row.starsWeight) : 2,
+      updatedAt: row?.updatedAt.toISOString() ?? null,
+    };
+  }
+
+  async updateRankingWeights(adminId: bigint, dto: UpdateRankingWeightsDto) {
+    const created = await this.prisma.$transaction(async (tx) => {
+      await tx.rankingWeight.updateMany({
+        where: { active: true },
+        data: { active: false },
+      });
+
+      const next = await tx.rankingWeight.create({
+        data: {
+          scoreWeight: dto.scoreWeight,
+          verifiedBonus: dto.verifiedBonus,
+          starsWeight: dto.starsWeight,
+          active: true,
+          updatedBy: adminId,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorAdminId: adminId,
+          action: 'UPDATE_RANKING_WEIGHTS',
+          targetType: 'RANKING_WEIGHT',
+          targetId: next.id,
+        },
+      });
+
+      return next;
+    });
+
+    return {
+      id: created.id.toString(),
+      scoreWeight: Number(created.scoreWeight),
+      verifiedBonus: Number(created.verifiedBonus),
+      starsWeight: Number(created.starsWeight),
+      updatedAt: created.updatedAt.toISOString(),
     };
   }
 }

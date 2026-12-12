@@ -84,7 +84,13 @@ export default function LandlordPropertiesScreen() {
           style={styles.navBtn}
           onPress={() => router.push('/(landlord)/requests')}
         >
-          <Text style={styles.navBtnText}>Solicitudes recibidas</Text>
+          <Text style={styles.navBtnText}>Solicitudes</Text>
+        </Pressable>
+        <Pressable
+          style={styles.navBtn}
+          onPress={() => router.push('/leases')}
+        >
+          <Text style={styles.navBtnText}>Arriendos</Text>
         </Pressable>
         <Pressable
           style={styles.navBtn}

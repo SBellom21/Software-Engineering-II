@@ -98,20 +98,30 @@ export default function TenantSearchScreen() {
       {user && (
         <View style={styles.myScore}>
           <ScoreBadge score={user.profileScore} verified={user.verified} label="Tu perfil" />
-          <View style={{ flexDirection: 'row', gap: 12, marginTop: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
             <Pressable onPress={() => router.push('/(tenant)/swipe')}>
               <Text style={{ color: '#18272D', fontWeight: '800', fontSize: 13 }}>
                 Modo Swipe
               </Text>
             </Pressable>
+            <Pressable onPress={() => router.push('/leases')}>
+              <Text style={{ color: '#166534', fontWeight: '700', fontSize: 13 }}>
+                Arriendos
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => router.push('/history')}>
+              <Text style={{ color: '#18272D', fontWeight: '700', fontSize: 13 }}>
+                Historial
+              </Text>
+            </Pressable>
             <Pressable onPress={() => router.push('/verification')}>
               <Text style={{ color: '#B85A2A', fontWeight: '700', fontSize: 13 }}>
-                Verificar mi perfil
+                Verificar
               </Text>
             </Pressable>
             <Pressable onPress={() => router.push('/privacy')}>
               <Text style={{ color: '#4A5960', fontWeight: '700', fontSize: 13 }}>
-                Eliminar mis datos
+                Mis datos
               </Text>
             </Pressable>
           </View>
