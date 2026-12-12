@@ -37,6 +37,15 @@ interface RatingSummaryRow {
 export class PropertiesService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async listLandlordProperties(landlordId: bigint) {
+    const items = await this.prisma.property.findMany({
+      where: { landlordId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: { photos: { orderBy: { position: 'asc' } }, rules: true, zone: true },
+    });
+    return { items: items.map((item) => this.toPropertyResponse(item)) };
+  }
+
   async createProperty(landlordId: bigint, dto: CreatePropertyDto) {
     const matchedZone = await this.findBogotaZone(dto.longitude, dto.latitude, dto.zoneId);
     if (!matchedZone) {

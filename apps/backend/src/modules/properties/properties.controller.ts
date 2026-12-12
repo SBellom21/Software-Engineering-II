@@ -50,6 +50,13 @@ export class PropertiesController {
     private readonly storage: PropertiesStorageService,
   ) {}
 
+  @Get('landlord/properties')
+  @Auth(UserRole.LANDLORD)
+  @ApiOperation({ summary: 'Lista todos los inmuebles propios del arrendador' })
+  listMyProperties(@CurrentUser() user: AuthenticatedUser) {
+    return this.properties.listLandlordProperties(user.id);
+  }
+
   @Post('landlord/properties/upload-urls')
   @Auth(UserRole.LANDLORD)
   @HttpCode(HttpStatus.OK)

@@ -26,9 +26,12 @@
     "@nestjs/jwt": "^10.2.0",
     "@nestjs/passport": "^10.0.3",
     "@nestjs/platform-express": "^10.4.15",
+    "@nestjs/platform-socket.io": "^10.4.22",
     "@nestjs/swagger": "^8.1.0",
+    "@nestjs/websockets": "^10.4.22",
     "@prisma/client": "^6.1.0",
     "bcrypt": "^6.0.0",
+    "expo-server-sdk": "^8.0.0",
     "google-auth-library": "^11.3.4",
     "helmet": "^8.0.0",
     "nestjs-pino": "^4.2.0",
@@ -38,6 +41,7 @@
     "pino-http": "^10.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "socket.io": "^4.8.4",
     "zod": "^3.24.1"
   },
   "devDependencies": {

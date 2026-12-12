@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import { PropertyType } from '@arriendos/api-types';
 import { ScoreBadge } from '../../components/ScoreBadge';
 import { useAuth } from '../../context/AuthContext';
 import { ApiProblemError } from '../../services/api-client';
+import { createOfficialRequest } from '../../services/interactions.service';
 import { PropertySearchItem, searchProperties } from '../../services/properties.service';
 
 export default function TenantSearchScreen() {
@@ -25,6 +27,9 @@ export default function TenantSearchScreen() {
   const [bedrooms, setBedrooms] = useState('');
   const [items, setItems] = useState<PropertySearchItem[]>([]);
   const [loading, setLoading] = useState(false);
+
+  const [selectedProperty, setSelectedProperty] = useState<PropertySearchItem | null>(null);
+  const [sendingRequest, setSendingRequest] = useState(false);
 
   const runSearch = useCallback(async () => {
     setLoading(true);
@@ -49,6 +54,25 @@ export default function TenantSearchScreen() {
     void runSearch();
   }, [runSearch]);
 
+  const handleConfirmRulesAndSend = async () => {
+    if (!selectedProperty || sendingRequest) return;
+    setSendingRequest(true);
+    try {
+      const created = await createOfficialRequest({
+        propertyId: selectedProperty.id,
+        rulesConfirmed: true,
+      });
+      setSelectedProperty(null);
+      router.push({ pathname: '/chat/[id]', params: { id: created.id } });
+    } catch (err) {
+      const msg =
+        err instanceof ApiProblemError ? err.problem.detail : 'No se pudo enviar la solicitud.';
+      Alert.alert('Solicitud oficial', msg);
+    } finally {
+      setSendingRequest(false);
+    }
+  };
+
   const handleSignOut = async () => {
     await signOut();
     router.replace('/(auth)/role-select');
@@ -61,9 +85,14 @@ export default function TenantSearchScreen() {
           <Text style={styles.eyebrow}>INQUILINO · BOGOTÁ D.C.</Text>
           <Text style={styles.title}>Inmuebles disponibles</Text>
         </View>
-        <Pressable onPress={handleSignOut} style={styles.logoutBtn}>
-          <Text style={styles.logoutText}>Salir</Text>
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable onPress={() => router.push('/notifications')} style={styles.alertBtn}>
+            <Text style={styles.alertText}>Alertas</Text>
+          </Pressable>
+          <Pressable onPress={handleSignOut} style={styles.logoutBtn}>
+            <Text style={styles.logoutText}>Salir</Text>
+          </Pressable>
+        </View>
       </View>
 
       {user && (
@@ -136,10 +165,57 @@ export default function TenantSearchScreen() {
                 <ScoreBadge score={item.priceQualityScore} verified={item.verified} />
                 <Text style={styles.visText}>Visibilidad: {item.visibilityScore.toFixed(1)}</Text>
               </View>
+              <Pressable
+                style={styles.requestBtn}
+                onPress={() => setSelectedProperty(item)}
+              >
+                <Text style={styles.requestBtnText}>Enviar solicitud oficial</Text>
+              </Pressable>
             </View>
           )}
         />
       )}
+
+      <Modal visible={selectedProperty !== null} transparent animationType="fade">
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Reglas del inmueble (BR-40)</Text>
+            <Text style={styles.modalSub}>
+              Antes de enviar tu solicitud oficial para {selectedProperty?.neighborhood}, confirma
+              que aceptas las reglas publicadas por el arrendador:
+            </Text>
+
+            {selectedProperty?.rules.length ? (
+              selectedProperty.rules.map((r) => (
+                <Text key={r.id} style={styles.ruleItem}>
+                  • {r.ruleType}: {r.value}
+                </Text>
+              ))
+            ) : (
+              <Text style={styles.ruleItem}>• Sin reglas adicionales registradas.</Text>
+            )}
+
+            <View style={styles.modalActions}>
+              <Pressable
+                style={styles.cancelBtn}
+                onPress={() => setSelectedProperty(null)}
+                disabled={sendingRequest}
+              >
+                <Text style={styles.cancelText}>Cancelar</Text>
+              </Pressable>
+              <Pressable
+                style={styles.confirmBtn}
+                onPress={handleConfirmRulesAndSend}
+                disabled={sendingRequest}
+              >
+                <Text style={styles.confirmText}>
+                  {sendingRequest ? 'Enviando...' : 'Acepto reglas y envío'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -147,8 +223,11 @@ export default function TenantSearchScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4EFE6', paddingHorizontal: 18, paddingTop: 42 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headerActions: { flexDirection: 'row', gap: 8 },
   eyebrow: { fontSize: 11, fontWeight: '700', color: '#B85A2A' },
   title: { fontSize: 22, fontWeight: '800', color: '#18272D' },
+  alertBtn: { backgroundColor: '#B85A2A', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
+  alertText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   logoutBtn: { backgroundColor: '#18272D', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
   logoutText: { color: '#F4EFE6', fontSize: 12, fontWeight: '700' },
   myScore: { marginVertical: 10 },
@@ -190,4 +269,40 @@ const styles = StyleSheet.create({
   price: { fontSize: 14, fontWeight: '700', color: '#B85A2A', marginBottom: 8 },
   badgeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   visText: { fontSize: 12, color: '#4A5960', fontWeight: '600' },
+  requestBtn: {
+    marginTop: 10,
+    backgroundColor: '#18272D',
+    borderRadius: 8,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  requestBtnText: { color: '#F4EFE6', fontWeight: '700', fontSize: 13 },
+  modalBg: {
+    flex: 1,
+    backgroundColor: 'rgba(24,39,45,0.65)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: { backgroundColor: '#FBF8F3', borderRadius: 16, padding: 20 },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: '#18272D', marginBottom: 6 },
+  modalSub: { fontSize: 13, color: '#4A5960', marginBottom: 12 },
+  ruleItem: { fontSize: 13, color: '#18272D', fontWeight: '600', marginBottom: 4 },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  cancelBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#D9D2C5',
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  cancelText: { color: '#4A5960', fontWeight: '700' },
+  confirmBtn: {
+    flex: 2,
+    backgroundColor: '#B85A2A',
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  confirmText: { color: '#FFFFFF', fontWeight: '700' },
 });

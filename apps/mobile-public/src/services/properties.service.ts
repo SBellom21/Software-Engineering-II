@@ -72,6 +72,10 @@ export function requestPropertyUploadUrls(
   );
 }
 
+export function fetchMyProperties(): Promise<{ items: PropertyItem[] }> {
+  return apiRequest<{ items: PropertyItem[] }>('/landlord/properties');
+}
+
 export function createProperty(dto: CreatePropertyDto): Promise<PropertyItem> {
   return apiRequest<PropertyItem>('/landlord/properties', {
     method: 'POST',
