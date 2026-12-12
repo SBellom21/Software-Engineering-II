@@ -98,6 +98,18 @@ export default function TenantSearchScreen() {
       {user && (
         <View style={styles.myScore}>
           <ScoreBadge score={user.profileScore} verified={user.verified} label="Tu perfil" />
+          <View style={{ flexDirection: 'row', gap: 12, marginTop: 6 }}>
+            <Pressable onPress={() => router.push('/verification')}>
+              <Text style={{ color: '#B85A2A', fontWeight: '700', fontSize: 13 }}>
+                Verificar mi perfil
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => router.push('/privacy')}>
+              <Text style={{ color: '#4A5960', fontWeight: '700', fontSize: 13 }}>
+                Eliminar mis datos
+              </Text>
+            </Pressable>
+          </View>
         </View>
       )}
 

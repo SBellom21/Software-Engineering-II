@@ -117,16 +117,29 @@ export default function LandlordPropertiesScreen() {
               <Text style={styles.price}>${item.price.toLocaleString('es-CO')} / mes</Text>
               <View style={styles.row}>
                 <ScoreBadge score={item.priceQualityScore} verified={item.verified} />
-                {item.status !== PropertyStatus.DEACTIVATED ? (
-                  <Pressable
-                    style={styles.deactBtn}
-                    onPress={() => handleDeactivate(item.id)}
-                  >
-                    <Text style={styles.deactText}>Desactivar</Text>
-                  </Pressable>
-                ) : (
-                  <Text style={styles.deactDone}>Desactivado</Text>
-                )}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  {!item.verified && (
+                    <Pressable
+                      onPress={() =>
+                        router.push({ pathname: '/verification', params: { propertyId: item.id } })
+                      }
+                    >
+                      <Text style={{ color: '#B85A2A', fontSize: 12, fontWeight: '700' }}>
+                        Verificar
+                      </Text>
+                    </Pressable>
+                  )}
+                  {item.status !== PropertyStatus.DEACTIVATED ? (
+                    <Pressable
+                      style={styles.deactBtn}
+                      onPress={() => handleDeactivate(item.id)}
+                    >
+                      <Text style={styles.deactText}>Desactivar</Text>
+                    </Pressable>
+                  ) : (
+                    <Text style={styles.deactDone}>Desactivado</Text>
+                  )}
+                </View>
               </View>
             </View>
           )}

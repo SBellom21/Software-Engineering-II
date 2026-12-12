@@ -1,5 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { AdminAuthController } from './admin-auth.controller';
+import { AdminMfaGuard } from './admin-auth.guard';
 import { AuthController } from './auth.controller';
 import { JwtAuthGuard, RolesGuard } from './auth.guard';
 import { AuthService, secret } from './auth.service';
@@ -18,8 +20,8 @@ import { AuthService, secret } from './auth.service';
       },
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, RolesGuard],
-  exports: [JwtModule, AuthService, JwtAuthGuard, RolesGuard],
+  controllers: [AuthController, AdminAuthController],
+  providers: [AuthService, JwtAuthGuard, RolesGuard, AdminMfaGuard],
+  exports: [JwtModule, AuthService, JwtAuthGuard, RolesGuard, AdminMfaGuard],
 })
 export class AuthModule {}
