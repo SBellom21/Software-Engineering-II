@@ -99,6 +99,11 @@ export default function TenantSearchScreen() {
         <View style={styles.myScore}>
           <ScoreBadge score={user.profileScore} verified={user.verified} label="Tu perfil" />
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 6 }}>
+            <Pressable onPress={() => router.push('/(tenant)/swipe')}>
+              <Text style={{ color: '#18272D', fontWeight: '800', fontSize: 13 }}>
+                Modo Swipe
+              </Text>
+            </Pressable>
             <Pressable onPress={() => router.push('/verification')}>
               <Text style={{ color: '#B85A2A', fontWeight: '700', fontSize: 13 }}>
                 Verificar mi perfil

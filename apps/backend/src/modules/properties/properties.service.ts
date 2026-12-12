@@ -3,6 +3,7 @@ import {
   CreatePropertyDto,
   DomainErrorCode,
   SearchPropertiesQueryDto,
+  SwipeFeedQueryDto,
   UpdatePropertyDto,
 } from '@arriendos/api-types';
 import { LeaseStatus, Prisma, PropertyStatus, SurveyTarget } from '@prisma/client';
@@ -393,6 +394,85 @@ export class PropertiesService {
         };
       })
       .sort((a, b) => b.visibilityScore - a.visibilityScore);
+
+    const nextCursor = hasMore ? pageItems[pageItems.length - 1]!.id.toString() : null;
+    return { items: mapped, nextCursor };
+  }
+
+  async swipeFeed(currentUser: AuthenticatedUser, query: SwipeFeedQueryDto) {
+    const seenLogs = await this.prisma.interactionLog.findMany({
+      where: {
+        userId: currentUser.id,
+        action: { in: ['LIKE', 'PASS'] },
+        propertyId: { not: null },
+      },
+      select: { propertyId: true },
+    });
+    const seenIds = seenLogs
+      .map((l) => l.propertyId)
+      .filter((id): id is bigint => id !== null);
+
+    const cursorId = query.cursor ? BigInt(query.cursor) : undefined;
+    const [items, weights] = await Promise.all([
+      this.prisma.property.findMany({
+        where: {
+          status: PropertyStatus.AVAILABLE,
+          ...(seenIds.length > 0 ? { id: { notIn: seenIds } } : {}),
+          ...(cursorId ? { id: { lt: cursorId } } : {}),
+          landlord: {
+            status: 'ACTIVE',
+            anonymizedAt: null,
+            NOT: {
+              OR: [
+                { email: { equals: currentUser.email, mode: 'insensitive' } },
+                ...(currentUser.googleId ? [{ googleId: currentUser.googleId }] : []),
+              ],
+            },
+          },
+        },
+        take: query.limit + 1,
+        orderBy: { id: 'desc' },
+        include: { photos: { orderBy: { position: 'asc' } }, rules: true, zone: true },
+      }),
+      this.prisma.rankingWeight.findFirst({ where: { active: true } }),
+    ]);
+
+    const hasMore = items.length > query.limit;
+    const pageItems = hasMore ? items.slice(0, query.limit) : items;
+    const ids = pageItems.map((p) => p.id);
+
+    const ratingMap = new Map<string, number>();
+    if (ids.length > 0) {
+      const rows = await this.prisma.$queryRaw<RatingSummaryRow[]>`
+        SELECT "property_id", "avg_stars"
+        FROM "property_rating_summary"
+        WHERE "property_id" = ANY(${ids}::bigint[])
+      `;
+      for (const row of rows) {
+        ratingMap.set(row.property_id.toString(), Number(row.avg_stars));
+      }
+    }
+
+    const ranking = {
+      scoreWeight: weights ? Number(weights.scoreWeight) : 1,
+      verifiedBonus: weights ? Number(weights.verifiedBonus) : 15,
+      starsWeight: weights ? Number(weights.starsWeight) : 2,
+    };
+
+    const mapped = pageItems.map((item) => {
+      const avgStars = ratingMap.get(item.id.toString()) ?? 5;
+      const visibilityScore = calculateVisibilityScore({
+        baseScore: item.priceQualityScore ?? 0,
+        verified: item.verified,
+        avgStars,
+        weights: ranking,
+      });
+      return {
+        ...this.toPropertyResponse(item),
+        avgStars,
+        visibilityScore,
+      };
+    });
 
     const nextCursor = hasMore ? pageItems[pageItems.length - 1]!.id.toString() : null;
     return { items: mapped, nextCursor };

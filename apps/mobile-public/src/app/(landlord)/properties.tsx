@@ -118,6 +118,15 @@ export default function LandlordPropertiesScreen() {
               <View style={styles.row}>
                 <ScoreBadge score={item.priceQualityScore} verified={item.verified} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Pressable
+                    onPress={() =>
+                      router.push({ pathname: '/(landlord)/likes', params: { propertyId: item.id } })
+                    }
+                  >
+                    <Text style={{ color: '#18272D', fontSize: 12, fontWeight: '700' }}>
+                      Me gusta
+                    </Text>
+                  </Pressable>
                   {!item.verified && (
                     <Pressable
                       onPress={() =>

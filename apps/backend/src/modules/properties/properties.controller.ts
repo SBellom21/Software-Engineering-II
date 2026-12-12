@@ -16,6 +16,8 @@ import {
   DomainErrorCode,
   SearchPropertiesQueryDto,
   SearchPropertiesQuerySchema,
+  SwipeFeedQueryDto,
+  SwipeFeedQuerySchema,
   UpdatePropertyDto,
   UpdatePropertySchema,
 } from '@arriendos/api-types';
@@ -105,5 +107,15 @@ export class PropertiesController {
     @Query(new ZodValidationPipe(SearchPropertiesQuerySchema)) query: SearchPropertiesQueryDto,
   ) {
     return this.properties.searchProperties(user, query);
+  }
+
+  @Get('properties/swipe-feed')
+  @Auth(UserRole.TENANT)
+  @ApiOperation({ summary: 'Feed de swipe (RNF-12): lotes de 20 inmuebles no propios ni valorados' })
+  swipeFeed(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(SwipeFeedQuerySchema)) query: SwipeFeedQueryDto,
+  ) {
+    return this.properties.swipeFeed(user, query);
   }
 }
