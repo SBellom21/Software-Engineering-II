@@ -21,6 +21,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/backend/node_modules ./apps/backend/node_modules
+COPY --from=builder /app/packages/api-types/node_modules ./packages/api-types/node_modules
 COPY --from=builder /app/packages/api-types/dist ./packages/api-types/dist
 COPY --from=builder /app/packages/api-types/package.json ./packages/api-types/
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
