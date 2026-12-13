@@ -76,7 +76,7 @@ Later: leases, ratings, verification, moderation, push, admin app (admin actions
 Out of scope: Gmail ingestion, KYC vault, MFA/biometrics, geospatial zones, data deletion, scale targets.
 
 ## Workflow
-- Work on `desarrollo-backend-1.0`, no feature branches. One small commit per deliverable,
+- Work on `calidad`, no feature branches. One small commit per deliverable,
   `git add` with explicit paths (never `git add .`). No push unless asked.
 - Change only what the task requires; mention unrelated issues, do not fix them.
 - TDD for domain logic (>= 80% coverage). Tests touching the DB clean up after themselves.
