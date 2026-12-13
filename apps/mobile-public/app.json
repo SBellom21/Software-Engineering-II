@@ -10,7 +10,7 @@
       "ios"
     ],
     "android": {
-      "package": "co.arriendosbogota.public"
+      "package": "co.arriendosbogota.app"
     },
     "ios": {
       "bundleIdentifier": "co.arriendosbogota.public",
