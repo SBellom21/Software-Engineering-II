@@ -3,6 +3,7 @@ import {
   DomainErrorCode,
   TenantSurveyAnswers,
   UpdateRankingWeightsDto,
+  UpdateScoringModelDto,
 } from '@arriendos/api-types';
 import { Prisma, SurveyTarget } from '@prisma/client';
 import { DomainException } from '../../common/Exceptions/domain.exception';
@@ -105,6 +106,68 @@ export class ScoringService {
       scoreWeight: Number(created.scoreWeight),
       verifiedBonus: Number(created.verifiedBonus),
       starsWeight: Number(created.starsWeight),
+      updatedAt: created.updatedAt.toISOString(),
+    };
+  }
+
+  async getActiveScoringModels() {
+    const models = await this.prisma.scoringModel.findMany({
+      where: { active: true },
+      orderBy: { target: 'asc' },
+    });
+    return {
+      items: models.map((m) => ({
+        id: m.id.toString(),
+        target: m.target,
+        version: m.version,
+        weights: m.weights,
+        updatedAt: m.updatedAt.toISOString(),
+      })),
+    };
+  }
+
+  async updateScoringModel(
+    adminId: bigint,
+    target: SurveyTarget,
+    dto: UpdateScoringModelDto,
+  ) {
+    const created = await this.prisma.$transaction(async (tx) => {
+      const last = await tx.scoringModel.findFirst({
+        where: { target },
+        orderBy: { version: 'desc' },
+      });
+      await tx.scoringModel.updateMany({
+        where: { target, active: true },
+        data: { active: false },
+      });
+
+      const next = await tx.scoringModel.create({
+        data: {
+          target,
+          version: (last?.version ?? 0) + 1,
+          weights: dto.weights as Prisma.InputJsonValue,
+          active: true,
+          updatedBy: adminId,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorAdminId: adminId,
+          action: `UPDATE_SCORING_MODEL_${target}`,
+          targetType: 'SCORING_MODEL',
+          targetId: next.id,
+        },
+      });
+
+      return next;
+    });
+
+    return {
+      id: created.id.toString(),
+      target: created.target,
+      version: created.version,
+      weights: created.weights,
       updatedAt: created.updatedAt.toISOString(),
     };
   }

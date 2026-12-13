@@ -241,6 +241,45 @@ export class GmailWorker {
     };
   }
 
+  async reauthorize(params: { code?: string; refreshToken?: string; redirectUri?: string }) {
+    let nextRefresh = params.refreshToken ?? null;
+    if (params.code) {
+      const client = new OAuth2Client(
+        process.env.GMAIL_CLIENT_ID,
+        process.env.GMAIL_CLIENT_SECRET,
+        params.redirectUri ?? process.env.GMAIL_REDIRECT_URI,
+      );
+      const { tokens } = await client.getToken(params.code);
+      if (!tokens.refresh_token) {
+        throw new DomainException(
+          DomainErrorCode.VALIDATION_ERROR,
+          'Google no devolvió refresh_token para ese código.',
+          HttpStatus.BAD_REQUEST,
+          'Reautorización fallida',
+        );
+      }
+      nextRefresh = tokens.refresh_token;
+    }
+
+    if (!nextRefresh) {
+      throw new DomainException(
+        DomainErrorCode.VALIDATION_ERROR,
+        'Debes enviar code o refreshToken.',
+        HttpStatus.BAD_REQUEST,
+        'Solicitud inválida',
+      );
+    }
+
+    this.refreshToken = nextRefresh;
+    this.authorizedAt = new Date();
+    this.day6AlertSent = false;
+
+    return {
+      authorizedAt: this.authorizedAt.toISOString(),
+      status: 'REAUTHORIZED',
+    };
+  }
+
   private flattenParts(part?: GmailPart): GmailPart[] {
     if (!part) return [];
     const nested = (part.parts ?? []).flatMap((p) => this.flattenParts(p));

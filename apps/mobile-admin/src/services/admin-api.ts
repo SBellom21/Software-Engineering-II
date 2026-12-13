@@ -4,8 +4,10 @@ import {
   DomainErrorCode,
   ModerateUserDto,
   ProblemDetails,
+  ReauthorizeGmailDto,
   ReviewVerificationDto,
   UpdateRankingWeightsDto,
+  UpdateScoringModelDto,
   VerificationStatus,
   VerificationTarget,
 } from '@arriendos/api-types';
@@ -165,4 +167,33 @@ export function updateRankingWeights(dto: UpdateRankingWeightsDto) {
     method: 'PUT',
     body: dto,
   });
+}
+
+export interface ScoringModelItem {
+  id: string;
+  target: 'TENANT' | 'PROPERTY';
+  version: number;
+  weights: Record<string, unknown>;
+  updatedAt: string;
+}
+
+export function fetchScoringModels() {
+  return adminRequest<{ items: ScoringModelItem[] }>('/admin/scoring-models');
+}
+
+export function updateScoringModel(
+  target: 'TENANT' | 'PROPERTY',
+  dto: UpdateScoringModelDto,
+) {
+  return adminRequest<ScoringModelItem>(`/admin/scoring-models/${target}`, {
+    method: 'PUT',
+    body: dto,
+  });
+}
+
+export function reauthorizeGmail(dto: ReauthorizeGmailDto) {
+  return adminRequest<{ authorizedAt: string; status: string }>(
+    '/admin/integrations/gmail/reauthorize',
+    { method: 'POST', body: dto },
+  );
 }

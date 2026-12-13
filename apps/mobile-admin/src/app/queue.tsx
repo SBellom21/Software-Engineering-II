@@ -17,6 +17,7 @@ import {
   AdminQueueItem,
   fetchVerificationQueue,
   getDocumentSignedUrl,
+  reauthorizeGmail,
   reviewVerification,
   setAdminToken,
 } from '../services/admin-api';
@@ -27,6 +28,8 @@ export default function AdminQueueScreen() {
   const [loading, setLoading] = useState(true);
   const [rejectTarget, setRejectTarget] = useState<AdminQueueItem | null>(null);
   const [reason, setReason] = useState('');
+  const [gmailModal, setGmailModal] = useState(false);
+  const [gmailRefreshToken, setGmailRefreshToken] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -96,11 +99,30 @@ export default function AdminQueueScreen() {
     }
   };
 
+  const handleReauthorizeGmail = async () => {
+    if (gmailRefreshToken.trim().length < 10) {
+      Alert.alert('Token inválido', 'Pega el nuevo Refresh Token de Gmail.');
+      return;
+    }
+    try {
+      const res = await reauthorizeGmail({ refreshToken: gmailRefreshToken.trim() });
+      Alert.alert('Gmail reconectado', `Actualizado: ${res.authorizedAt}`);
+      setGmailModal(false);
+      setGmailRefreshToken('');
+    } catch (err) {
+      const msg = err instanceof AdminProblemError ? err.problem.detail : 'Error reconectando.';
+      Alert.alert('Gmail', msg);
+    }
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Cola KYC ({items.length})</Text>
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Pressable onPress={() => setGmailModal(true)}>
+            <Text style={styles.action}>Gmail</Text>
+          </Pressable>
           <Pressable onPress={() => router.push('/moderation')}>
             <Text style={styles.action}>Moderación</Text>
           </Pressable>
@@ -185,6 +207,30 @@ export default function AdminQueueScreen() {
               </Pressable>
               <Pressable style={styles.rejectBtn} onPress={handleConfirmReject}>
                 <Text style={styles.rejectText}>Confirmar rechazo</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={gmailModal} transparent animationType="fade">
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Reconectar buzón Gmail</Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Nuevo GMAIL_REFRESH_TOKEN (1//...)"
+              placeholderTextColor="#94A3B8"
+              value={gmailRefreshToken}
+              onChangeText={setGmailRefreshToken}
+              multiline
+            />
+            <View style={styles.row}>
+              <Pressable style={styles.cancelBtn} onPress={() => setGmailModal(false)}>
+                <Text style={styles.cancelText}>Cancelar</Text>
+              </Pressable>
+              <Pressable style={styles.approveBtn} onPress={handleReauthorizeGmail}>
+                <Text style={styles.approveText}>Guardar token</Text>
               </Pressable>
             </View>
           </View>

@@ -4,6 +4,8 @@ import { Body, Controller, Get, HttpStatus, Param, Post, Req } from '@nestjs/com
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   DomainErrorCode,
+  ReauthorizeGmailDto,
+  ReauthorizeGmailSchema,
   ReviewVerificationDto,
   ReviewVerificationSchema,
 } from '@arriendos/api-types';
@@ -16,6 +18,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AdminAuth } from '../auth/admin-auth.guard';
 import { AuthenticatedUser, CurrentUser } from '../auth/auth.guard';
 import { NotificationsService } from '../notifications/notifications.service';
+import { GmailWorker } from './gmail.worker';
 import { OPEN_STATUSES } from './verification.service';
 
 function parseBigIntId(raw: string): bigint {
@@ -31,7 +34,7 @@ function parseBigIntId(raw: string): bigint {
 }
 
 @ApiTags('Admin Verifications')
-@Controller('admin/verifications')
+@Controller('admin')
 @AdminAuth()
 export class AdminVerificationsController {
   private readonly bucket = process.env.S3_BUCKET_KYC || 'arriendos-kyc-vault';
@@ -48,9 +51,10 @@ export class AdminVerificationsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly gmailWorker: GmailWorker,
   ) {}
 
-  @Get()
+  @Get('verifications')
   @ApiOperation({ summary: 'Cola FIFO de solicitudes de verificación pendientes' })
   async listQueue() {
     const rows = await this.prisma.verificationRequest.findMany({
@@ -85,7 +89,7 @@ export class AdminVerificationsController {
     };
   }
 
-  @Get(':id/documents/:docId/url')
+  @Get('verifications/:id/documents/:docId/url')
   @ApiOperation({ summary: 'Genera URL temporal (60s) para ver documento KYC y registra audit_log' })
   async getDocumentUrl(
     @CurrentUser() admin: AuthenticatedUser,
@@ -125,7 +129,7 @@ export class AdminVerificationsController {
     return { url, expiresInSeconds: 60, mimeType: doc.mimeType, fileName: doc.fileName };
   }
 
-  @Post(':id/review')
+  @Post('verifications/:id/review')
   @ApiOperation({ summary: 'Aprueba o rechaza solicitud KYC y actualiza verified + audit_logs' })
   async review(
     @CurrentUser() admin: AuthenticatedUser,
@@ -204,5 +208,26 @@ export class AdminVerificationsController {
       .catch(() => undefined);
 
     return { id: existing.id.toString(), status: dto.decision };
+  }
+
+  @Post('integrations/gmail/reauthorize')
+  @ApiOperation({ summary: 'Reautoriza el buzón Gmail OAuth desde mobile-admin y registra audit_log' })
+  async reauthorizeGmail(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Body(new ZodValidationPipe(ReauthorizeGmailSchema)) dto: ReauthorizeGmailDto,
+    @Req() req: Request,
+  ) {
+    const res = await this.gmailWorker.reauthorize(dto);
+    const ipHash = createHash('sha256').update(req.ip ?? 'unknown').digest('hex');
+    await this.prisma.auditLog.create({
+      data: {
+        actorAdminId: admin.id,
+        action: 'REAUTHORIZE_GMAIL_OAUTH',
+        targetType: 'INTEGRATION',
+        targetId: 0n,
+        ipHash,
+      },
+    });
+    return res;
   }
 }

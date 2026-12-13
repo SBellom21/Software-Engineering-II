@@ -1,3 +1,4 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -13,7 +14,13 @@ import {
 } from 'react-native';
 import { CreatePropertySchema, PropertyType, RuleType } from '@arriendos/api-types';
 import { ApiProblemError } from '../../services/api-client';
-import { createProperty } from '../../services/properties.service';
+import { createProperty, requestPropertyUploadUrls } from '../../services/properties.service';
+
+interface PickedPhoto {
+  uri: string;
+  contentType: 'image/webp' | 'image/jpeg' | 'image/png';
+  fileName: string;
+}
 
 export default function PublishPropertyScreen() {
   const router = useRouter();
@@ -28,43 +35,94 @@ export default function PublishPropertyScreen() {
   const [longitude, setLongitude] = useState('-74.055');
   const [allowPets, setAllowPets] = useState(false);
   const [allowSmokers, setAllowSmokers] = useState(false);
+  const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const handlePublish = async () => {
-    const parsed = CreatePropertySchema.safeParse({
-      type,
-      address: address.trim(),
-      neighborhood: neighborhood.trim(),
-      latitude: Number(latitude),
-      longitude: Number(longitude),
-      price: Number(price),
-      bedrooms: Number(bedrooms),
-      bathrooms: Number(bathrooms),
-      amenities: [],
-      rules: [
-        { ruleType: RuleType.PETS, value: allowPets ? 'ALLOWED' : 'NOT_ALLOWED' },
-        { ruleType: RuleType.SMOKERS, value: allowSmokers ? 'ALLOWED' : 'NOT_ALLOWED' },
-      ],
-      photoStorageRefs: [],
-      surveyAnswers: {
-        bedrooms: Number(bedrooms),
-        bathrooms: Number(bathrooms),
-        hasLivingRoom: true,
-        hasDiningRoom: true,
-        hasParking: true,
-        physicalCondition: 'GOOD_5_TO_15Y',
-        lightingAndFinishes: 'GOOD',
-        securityAndTransport: 'GUARD_24H_AND_TRANSIT',
-      },
-    });
-
-    if (!parsed.success) {
-      Alert.alert('Revisa los datos', parsed.error.issues[0]?.message ?? 'Datos inválidos');
+  const handlePickPhotos = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permiso requerido', 'Autoriza acceso a tu galería para subir fotos.');
       return;
     }
 
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: 10,
+      quality: 0.7,
+    });
+
+    if (res.canceled) return;
+    const picked: PickedPhoto[] = res.assets.slice(0, 10).map((asset, idx) => {
+      const mime =
+        asset.mimeType === 'image/png'
+          ? 'image/png'
+          : asset.mimeType === 'image/webp'
+            ? 'image/webp'
+            : 'image/jpeg';
+      return {
+        uri: asset.uri,
+        contentType: mime,
+        fileName: asset.fileName ?? `photo-${idx + 1}.jpg`,
+      };
+    });
+    setPhotos(picked);
+  };
+
+  const handlePublish = async () => {
     setLoading(true);
     try {
+      let photoStorageRefs: string[] = [];
+      if (photos.length > 0) {
+        const { uploads } = await requestPropertyUploadUrls(
+          photos.map((p) => ({ contentType: p.contentType, fileName: p.fileName })),
+        );
+        await Promise.all(
+          uploads.map(async (u, idx) => {
+            const localFile = await fetch(photos[idx]!.uri);
+            const blob = await localFile.blob();
+            await fetch(u.uploadUrl, {
+              method: 'PUT',
+              headers: { 'Content-Type': photos[idx]!.contentType },
+              body: blob,
+            });
+          }),
+        );
+        photoStorageRefs = uploads.map((u) => u.storageRef);
+      }
+
+      const parsed = CreatePropertySchema.safeParse({
+        type,
+        address: address.trim(),
+        neighborhood: neighborhood.trim(),
+        latitude: Number(latitude),
+        longitude: Number(longitude),
+        price: Number(price),
+        bedrooms: Number(bedrooms),
+        bathrooms: Number(bathrooms),
+        amenities: [],
+        rules: [
+          { ruleType: RuleType.PETS, value: allowPets ? 'ALLOWED' : 'NOT_ALLOWED' },
+          { ruleType: RuleType.SMOKERS, value: allowSmokers ? 'ALLOWED' : 'NOT_ALLOWED' },
+        ],
+        photoStorageRefs,
+        surveyAnswers: {
+          bedrooms: Number(bedrooms),
+          bathrooms: Number(bathrooms),
+          hasLivingRoom: true,
+          hasDiningRoom: true,
+          hasParking: true,
+          physicalCondition: 'GOOD_5_TO_15Y',
+          lightingAndFinishes: 'GOOD',
+          securityAndTransport: 'GUARD_24H_AND_TRANSIT',
+        },
+      });
+
+      if (!parsed.success) {
+        Alert.alert('Revisa los datos', parsed.error.issues[0]?.message ?? 'Datos inválidos');
+        return;
+      }
+
       const created = await createProperty(parsed.data);
       Alert.alert(
         'Inmueble publicado',
@@ -168,6 +226,23 @@ export default function PublishPropertyScreen() {
         <Text style={styles.label}>¿Acepta fumadores?</Text>
         <Switch value={allowSmokers} onValueChange={setAllowSmokers} />
       </View>
+
+      <Pressable
+        style={{
+          backgroundColor: '#18272D',
+          borderRadius: 10,
+          paddingVertical: 11,
+          alignItems: 'center',
+          marginBottom: 12,
+        }}
+        onPress={handlePickPhotos}
+      >
+        <Text style={{ color: '#F4EFE6', fontWeight: '700', fontSize: 13 }}>
+          {photos.length > 0
+            ? `${photos.length} foto(s) seleccionada(s) — Cambiar`
+            : 'Seleccionar fotos (opcional, máx. 10)'}
+        </Text>
+      </Pressable>
 
       <Pressable style={styles.btn} onPress={handlePublish} disabled={loading}>
         {loading ? (
