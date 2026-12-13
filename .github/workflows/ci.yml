@@ -2,9 +2,9 @@ name: CI Monorepo
 
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, calidad]
   push:
-    branches: [main, develop]
+    branches: [main, develop, calidad]
 
 jobs:
   quality:

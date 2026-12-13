@@ -23,7 +23,8 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-local-authentication"
+      "expo-local-authentication",
+      "expo-status-bar"
     ],
     "extra": {
       "router": {
