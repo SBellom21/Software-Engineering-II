@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: arriendos-bogota-api
+    runtime: docker
+    dockerfilePath: ./apps/backend/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_SELECTION_SECRET
+        generateValue: true
+      - key: ADMIN_ENCRYPTION_MASTER_KEY
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_BUCKET_PHOTOS
+        value: arriendos-photos-cdn
+      - key: S3_BUCKET_KYC
+        value: arriendos-kyc-vault
+      - key: S3_PHOTOS_PUBLIC_URL
+        sync: false
+      - key: GOOGLE_OAUTH_CLIENT_ID
+        sync: false
+      - key: GMAIL_INBOX_ADDRESS
+        sync: false
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REDIRECT_URI
+        value: https://developers.google.com/oauthplayground
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false

@@ -20,6 +20,7 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/apps/backend/node_modules ./apps/backend/node_modules
 COPY --from=builder /app/packages/api-types/dist ./packages/api-types/dist
 COPY --from=builder /app/packages/api-types/package.json ./packages/api-types/
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
@@ -27,4 +28,4 @@ COPY --from=builder /app/apps/backend/prisma ./apps/backend/prisma
 COPY --from=builder /app/apps/backend/package.json ./apps/backend/
 
 EXPOSE 3000
-CMD ["node", "apps/backend/dist/main.js"]
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy --schema=apps/backend/prisma/schema.prisma || ./apps/backend/node_modules/.bin/prisma migrate deploy --schema=apps/backend/prisma/schema.prisma; node apps/backend/dist/main.js"]
