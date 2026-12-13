@@ -424,13 +424,14 @@ export default function PublishScreen() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      await request<LandlordProperty>(
+      const created = await request<LandlordProperty>(
         '/landlord/properties',
         { method: 'POST', body: parsed.data },
         LandlordPropertySchema,
       );
       await queryClient.invalidateQueries({ queryKey: ['landlord-properties'] });
-      router.replace('/landlord');
+      const score = created.priceQualityScore;
+      router.replace(`/landlord/published${score === null ? '' : `?score=${String(score)}`}`);
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);
