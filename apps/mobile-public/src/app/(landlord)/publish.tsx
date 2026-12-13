@@ -81,11 +81,21 @@ export default function PublishPropertyScreen() {
           uploads.map(async (u, idx) => {
             const localFile = await fetch(photos[idx]!.uri);
             const blob = await localFile.blob();
-            await fetch(u.uploadUrl, {
-              method: 'PUT',
-              headers: { 'Content-Type': photos[idx]!.contentType },
-              body: blob,
-            });
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10000);
+            try {
+              const putRes = await fetch(u.uploadUrl, {
+                method: 'PUT',
+                headers: { 'Content-Type': photos[idx]!.contentType },
+                body: blob,
+                signal: controller.signal,
+              });
+              if (!putRes.ok) {
+                throw new Error(`MinIO rechazó la subida (HTTP ${putRes.status})`);
+              }
+            } finally {
+              clearTimeout(timer);
+            }
           }),
         );
         photoStorageRefs = uploads.map((u) => u.storageRef);

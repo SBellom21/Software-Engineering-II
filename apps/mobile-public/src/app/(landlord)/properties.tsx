@@ -4,7 +4,9 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -116,6 +118,30 @@ export default function LandlordPropertiesScreen() {
           }
           renderItem={({ item }) => (
             <View style={styles.card}>
+              {item.photos.some((p) => Boolean(p.publicUrl)) && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ marginBottom: 10 }}
+                >
+                  {item.photos.map((photo) =>
+                    photo.publicUrl ? (
+                      <Image
+                        key={photo.id}
+                        source={{ uri: photo.publicUrl }}
+                        style={{
+                          width: 240,
+                          height: 150,
+                          borderRadius: 10,
+                          marginRight: 8,
+                          backgroundColor: '#E2E8F0',
+                        }}
+                        resizeMode="cover"
+                      />
+                    ) : null,
+                  )}
+                </ScrollView>
+              )}
               <Text style={styles.cardTitle}>
                 {item.type === PropertyType.APARTMENT ? 'Apartamento' : 'Casa'} · {item.neighborhood}
               </Text>

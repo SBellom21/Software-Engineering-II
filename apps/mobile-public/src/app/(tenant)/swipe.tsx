@@ -4,9 +4,11 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  Image,
   Modal,
   PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -158,6 +160,30 @@ export default function TenantSwipeScreen() {
               { transform: [{ translateX: position.x }, { translateY: position.y }, { rotate }] },
             ]}
           >
+            {currentCard.photos.some((p) => Boolean(p.publicUrl)) && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ maxHeight: 170, marginBottom: 10 }}
+              >
+                {currentCard.photos.map((photo) =>
+                  photo.publicUrl ? (
+                    <Image
+                      key={photo.id}
+                      source={{ uri: photo.publicUrl }}
+                      style={{
+                        width: 250,
+                        height: 165,
+                        borderRadius: 12,
+                        marginRight: 8,
+                        backgroundColor: '#E2E8F0',
+                      }}
+                      resizeMode="cover"
+                    />
+                  ) : null,
+                )}
+              </ScrollView>
+            )}
             <Text style={styles.eyebrow}>{currentCard.zone?.localityName ?? 'Bogotá D.C.'}</Text>
             <Text style={styles.cardTitle}>
               {currentCard.type === PropertyType.APARTMENT ? 'Apartamento' : 'Casa'} ·{' '}

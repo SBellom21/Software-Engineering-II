@@ -109,3 +109,23 @@ export function markNotificationRead(id: string): Promise<{ id: string; isRead: 
     { method: 'PATCH' },
   );
 }
+
+export interface TenantRequestItem {
+  id: string;
+  origin: OfficialRequestOrigin;
+  sentBy: OfficialRequestSentBy;
+  status: string;
+  createdAt: string;
+  property: {
+    id: string;
+    type: PropertyType;
+    neighborhood: string;
+    address: string;
+    price: number;
+    landlordName: string;
+  };
+}
+
+export function fetchTenantRequests(): Promise<{ items: TenantRequestItem[] }> {
+  return apiRequest<{ items: TenantRequestItem[] }>('/tenant/official-requests');
+}

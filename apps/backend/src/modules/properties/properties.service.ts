@@ -580,11 +580,17 @@ export class PropertiesService {
       priceQualityScore: property.priceQualityScore,
       verified: property.verified,
       createdAt: property.createdAt.toISOString(),
-      photos: property.photos.map((photo) => ({
-        id: photo.id.toString(),
-        storageRef: photo.storageRef,
-        position: photo.position,
-      })),
+      photos: property.photos.map((photo) => {
+        const base = (
+          process.env.S3_PHOTOS_PUBLIC_URL ?? 'http://localhost:9000/arriendos-photos-cdn'
+        ).replace(/\/$/, '');
+        return {
+          id: photo.id.toString(),
+          storageRef: photo.storageRef,
+          publicUrl: `${base}/${photo.storageRef}`,
+          position: photo.position,
+        };
+      }),
       rules: property.rules.map((rule) => ({
         id: rule.id.toString(),
         ruleType: rule.ruleType,

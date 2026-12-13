@@ -255,6 +255,46 @@ export class OfficialRequestsService {
     };
   }
 
+  async tenantInbox(tenantId: bigint) {
+    const requests = await this.prisma.officialRequest.findMany({
+      where: {
+        tenantId,
+        status: 'ACTIVE',
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: {
+        property: {
+          select: {
+            id: true,
+            type: true,
+            neighborhood: true,
+            address: true,
+            price: true,
+            landlord: { select: { id: true, fullName: true } },
+          },
+        },
+      },
+    });
+
+    return {
+      items: requests.map((r) => ({
+        id: r.id.toString(),
+        origin: r.origin,
+        sentBy: r.sentBy,
+        status: r.status,
+        createdAt: r.createdAt.toISOString(),
+        property: {
+          id: r.property.id.toString(),
+          type: r.property.type,
+          neighborhood: r.property.neighborhood,
+          address: r.property.address,
+          price: Number(r.property.price),
+          landlordName: r.property.landlord.fullName,
+        },
+      })),
+    };
+  }
+
   private async activeWeights() {
     const row = await this.prisma.rankingWeight.findFirst({ where: { active: true } });
     if (!row) return WEIGHTS_V1;

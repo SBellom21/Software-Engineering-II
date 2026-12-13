@@ -40,7 +40,7 @@ export interface PropertyItem {
   priceQualityScore: number | null;
   verified: boolean;
   createdAt: string;
-  photos: { id: string; storageRef: string; position: number }[];
+  photos: { id: string; storageRef: string; publicUrl?: string; position: number }[];
   rules: { id: string; ruleType: RuleType; value: string }[];
 }
 

@@ -4,8 +4,10 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -104,6 +106,11 @@ export default function TenantSearchScreen() {
                 Modo Swipe
               </Text>
             </Pressable>
+            <Pressable onPress={() => router.push('/(tenant)/requests')}>
+              <Text style={{ color: '#B85A2A', fontWeight: '800', fontSize: 13 }}>
+                Mis Chats
+              </Text>
+            </Pressable>
             <Pressable onPress={() => router.push('/leases')}>
               <Text style={{ color: '#166534', fontWeight: '700', fontSize: 13 }}>
                 Arriendos
@@ -178,6 +185,30 @@ export default function TenantSearchScreen() {
           }
           renderItem={({ item }) => (
             <View style={styles.card}>
+              {item.photos.some((p) => Boolean(p.publicUrl)) && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ marginBottom: 10 }}
+                >
+                  {item.photos.map((photo) =>
+                    photo.publicUrl ? (
+                      <Image
+                        key={photo.id}
+                        source={{ uri: photo.publicUrl }}
+                        style={{
+                          width: 240,
+                          height: 150,
+                          borderRadius: 10,
+                          marginRight: 8,
+                          backgroundColor: '#E2E8F0',
+                        }}
+                        resizeMode="cover"
+                      />
+                    ) : null,
+                  )}
+                </ScrollView>
+              )}
               <Text style={styles.cardTitle}>
                 {item.type === PropertyType.APARTMENT ? 'Apartamento' : 'Casa'} · {item.neighborhood}
               </Text>

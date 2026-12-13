@@ -36,4 +36,11 @@ export class OfficialRequestsController {
   ) {
     return this.service.inbox(landlord, query);
   }
+
+  @Get('tenant/official-requests')
+  @Auth(UserRole.TENANT)
+  @ApiOperation({ summary: 'Lista las solicitudes oficiales y chats activos del inquilino' })
+  tenantInbox(@CurrentUser() tenant: AuthenticatedUser) {
+    return this.service.tenantInbox(tenant.id);
+  }
 }
