@@ -10,7 +10,8 @@
     "build": "echo \"Admin mobile build via EAS Internal Distribution\"",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "echo \"No unit tests in mobile-admin yet\""
+    "test": "echo \"No unit tests in mobile-admin yet\"",
+    "eas-build-post-install": "cd ../.. && pnpm --filter @arriendos/api-types build"
   },
   "dependencies": {
     "@arriendos/api-types": "workspace:*",

@@ -10,7 +10,8 @@
     "build": "echo \"Mobile build via EAS Build\"",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "echo \"No unit tests in mobile-public yet\""
+    "test": "echo \"No unit tests in mobile-public yet\"",
+    "eas-build-post-install": "cd ../.. && pnpm --filter @arriendos/api-types build"
   },
   "dependencies": {
     "@arriendos/api-types": "workspace:*",
