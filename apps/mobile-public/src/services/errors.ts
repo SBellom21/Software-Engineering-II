@@ -30,6 +30,7 @@ const MESSAGES: Record<string, string> = {
   AUTH_REFRESH_INVALID: 'Tu sesión expiró. Inicia sesión de nuevo.',
   AUTH_TOKEN_INVALID: 'No pudimos validar tu sesión. Inicia sesión de nuevo.',
   RESOURCE_NOT_FOUND: 'No encontramos lo que buscas.',
+  AUTH_ROLE_FORBIDDEN: 'No tienes permiso para esta acción.',
   INTERNAL_ERROR: 'Ocurrió un error en el servidor. Inténtalo de nuevo.',
 };
 
