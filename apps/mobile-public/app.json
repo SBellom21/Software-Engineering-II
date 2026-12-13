@@ -10,7 +10,7 @@
       "ios"
     ],
     "android": {
-      "package": "co.arriendosbogota.public"
+      "package": "co.arriendosbogota.app"
     },
     "ios": {
       "bundleIdentifier": "co.arriendosbogota.public",
@@ -19,7 +19,18 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      "expo-status-bar"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "394457ce-5acd-48cc-baf2-992e1f3dda12"
+      }
+    }
   }
 }
