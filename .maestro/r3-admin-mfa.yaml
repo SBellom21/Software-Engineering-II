@@ -1,0 +1,5 @@
+appId: co.arriendosbogota.admin
+---
+- launchApp
+- assertVisible: "BACKOFFICE RESTRINGIDO · ADMIN"
+- assertVisible: "Continuar a MFA"

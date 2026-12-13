@@ -1,34 +1,34 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Redirect } from 'expo-router';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { PublicRegisterRole } from '@arriendos/api-types';
+import { useAuth } from '../context/AuthContext';
 
-export default function HomeScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Arriendos Bogotá D.C.</Text>
-      <Text style={styles.subtitle}>
-        Roles disponibles: {PublicRegisterRole.TENANT} / {PublicRegisterRole.LANDLORD}
-      </Text>
-    </View>
-  );
+export default function IndexScreen() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#18272D" />
+      </View>
+    );
+  }
+
+  if (!user) {
+    return <Redirect href="/(auth)/role-select" />;
+  }
+
+  if (user.role === PublicRegisterRole.TENANT) {
+    return user.profileScore === null ? (
+      <Redirect href="/(tenant)/onboarding" />
+    ) : (
+      <Redirect href="/(tenant)/search" />
+    );
+  }
+
+  return <Redirect href="/(landlord)/properties" />;
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#ffffff',
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#4b5563',
-    textAlign: 'center',
-  },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F4EFE6' },
 });

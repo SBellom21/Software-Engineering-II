@@ -10,6 +10,7 @@ module.exports = {
   settings: {
     'boundaries/elements': [
       { type: 'scoring-domain', pattern: 'apps/backend/src/modules/scoring/domain/**' },
+      { type: 'interactions-domain', pattern: 'apps/backend/src/modules/interactions/domain/**' },
       { type: 'backend-module', pattern: 'apps/backend/src/modules/*' },
       { type: 'backend-common', pattern: 'apps/backend/src/common/**' },
       { type: 'api-types', pattern: 'packages/api-types/**' },
@@ -27,6 +28,11 @@ module.exports = {
             from: ['scoring-domain'],
             disallow: ['backend-module', 'backend-common'],
             message: 'El dominio puro de scoring no debe acoplarse a otros módulos ni infraestructura (RNF-06).',
+          },
+          {
+            from: ['interactions-domain'],
+            disallow: ['backend-module', 'backend-common'],
+            message: 'El dominio puro de interactions no debe acoplarse a otros módulos ni infraestructura (RNF-06).',
           },
         ],
       },

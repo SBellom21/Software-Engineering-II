@@ -1,0 +1,9 @@
+appId: co.arriendosbogota.public
+---
+- launchApp
+- assertVisible: "¿Cómo quieres usar la app?"
+- tapOn: "Busco inmueble (Inquilino)"
+- assertVisible: "Crea tu cuenta"
+- tapOn: "Cambiar rol"
+- tapOn: "Ya tengo cuenta · Iniciar sesión"
+- assertVisible: "Inicia sesión"
