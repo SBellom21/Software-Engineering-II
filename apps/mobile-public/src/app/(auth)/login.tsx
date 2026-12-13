@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { LoginSchema, PublicRegisterRole } from '@arriendos/api-types';
+import { GoogleAuthButton, GoogleTokenResult } from '../../components/GoogleAuthButton';
 import { useAuth } from '../../context/AuthContext';
 import { ApiProblemError } from '../../services/api-client';
 import {
@@ -57,6 +58,28 @@ export default function LoginScreen() {
       const msg =
         err instanceof ApiProblemError ? err.problem.detail : 'Credenciales incorrectas.';
       Alert.alert('Error de ingreso', msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async (google: GoogleTokenResult) => {
+    setLoading(true);
+    try {
+      const res = await loginUser({
+        email: google.email || 'google@oauth.local',
+        googleIdToken: google.idToken,
+      });
+      if (res.status === 'AUTHENTICATED') {
+        setUser(res.user);
+        navigateByRole(res.user);
+      } else {
+        setSelection(res);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof ApiProblemError ? err.problem.detail : 'No se pudo ingresar con Google.';
+      Alert.alert('Google Sign-In', msg);
     } finally {
       setLoading(false);
     }
@@ -111,6 +134,12 @@ export default function LoginScreen() {
           <Text style={styles.btnText}>Entrar</Text>
         )}
       </Pressable>
+
+      <GoogleAuthButton
+        label="Continuar con Google"
+        disabled={loading}
+        onSuccess={handleGoogleLogin}
+      />
 
       <Pressable onPress={() => router.push('/(auth)/role-select')} style={styles.linkBtn}>
         <Text style={styles.linkText}>Crear cuenta nueva</Text>

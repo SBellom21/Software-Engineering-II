@@ -10,6 +10,7 @@ import {
   TextInput,
 } from 'react-native';
 import { PublicRegisterRole, RegisterSchema } from '@arriendos/api-types';
+import { GoogleAuthButton, GoogleTokenResult } from '../../components/GoogleAuthButton';
 import { useAuth } from '../../context/AuthContext';
 import { ApiProblemError } from '../../services/api-client';
 import { registerUser } from '../../services/auth.service';
@@ -57,6 +58,42 @@ export default function RegisterScreen() {
       const msg =
         err instanceof ApiProblemError ? err.problem.detail : 'No se pudo completar el registro.';
       Alert.alert('Error al registrarse', msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleRegister = async (google: GoogleTokenResult) => {
+    const parsed = RegisterSchema.safeParse({
+      role,
+      fullName: (fullName.trim() || google.fullName).slice(0, 120),
+      email: google.email,
+      birthDate: birthDate.trim(),
+      googleIdToken: google.idToken,
+      privacyPolicyVersion: 'v1.0',
+    });
+
+    if (!parsed.success) {
+      Alert.alert(
+        'Completa tu fecha de nacimiento',
+        'Ingresa primero tu fecha de nacimiento (YYYY-MM-DD, +18 años) antes de registrarte con Google.',
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await registerUser(parsed.data);
+      setUser(res.user);
+      if (res.user.role === PublicRegisterRole.TENANT) {
+        router.replace('/(tenant)/onboarding');
+      } else {
+        router.replace('/(landlord)/properties');
+      }
+    } catch (err) {
+      const msg =
+        err instanceof ApiProblemError ? err.problem.detail : 'No se pudo registrar con Google.';
+      Alert.alert('Registro con Google', msg);
     } finally {
       setLoading(false);
     }
@@ -111,6 +148,12 @@ export default function RegisterScreen() {
           <Text style={styles.btnText}>Aceptar política v1.0 y crear cuenta</Text>
         )}
       </Pressable>
+
+      <GoogleAuthButton
+        label="Registrarse con Google"
+        disabled={loading}
+        onSuccess={handleGoogleRegister}
+      />
 
       <Pressable onPress={() => router.back()} style={styles.linkBtn}>
         <Text style={styles.linkText}>Cambiar rol</Text>
