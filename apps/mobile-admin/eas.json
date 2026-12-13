@@ -7,8 +7,15 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://arriendos-bogota-api.onrender.com/api/v1"
       }
     },
-    "production": {}
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://arriendos-bogota-api.onrender.com/api/v1"
+      }
+    }
   }
 }

@@ -11,9 +11,18 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://arriendos-bogota-api.onrender.com/api/v1",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "599024777561-16bnip6gpok80g978gnnla5hkrp35rjm.apps.googleusercontent.com"
       }
     },
-    "production": {}
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://arriendos-bogota-api.onrender.com/api/v1",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "599024777561-16bnip6gpok80g978gnnla5hkrp35rjm.apps.googleusercontent.com"
+      }
+    }
   },
   "submit": {
     "production": {}
