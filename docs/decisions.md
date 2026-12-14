@@ -43,6 +43,11 @@ One short entry each. Add new ones at the end.
   added to the response so the wizard can prefill the questionnaire — `listMine` gets it from
   a `surveyResponses` relation include in the **same** query (no N+1); publish/update pass the
   questionnaire they just wrote. Deactivated properties are not editable (409, BR-08).
+- **2026-12-13 · Deactivate from the list with `ConfirmModal` (no `Alert`/`window.confirm`).**
+  `POST /landlord/properties/:id/deactivate` from the card's "Desactivar" button; the modal
+  carries the `loading` state (no double submit) and the API error inline (`LEASE_ACTIVE`,
+  `PROPERTY_DEACTIVATED`, `PROPERTY_NOT_FOUND` mapped in `errors.ts`). The card hides both
+  actions (Editar/Desactivar) once the status is DEACTIVATED.
 
 ## Pending
 

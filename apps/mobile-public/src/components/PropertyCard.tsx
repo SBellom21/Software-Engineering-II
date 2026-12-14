@@ -27,6 +27,8 @@ interface PropertyCardProps {
   property: LandlordProperty;
   /** Abre el wizard en modo edición; sin botón si no es editable. */
   onEdit?: () => void;
+  /** Pide confirmación (ConfirmModal) y desactiva; sin botón si ya está desactivada. */
+  onDeactivate?: () => void;
 }
 
 /**
@@ -35,7 +37,7 @@ interface PropertyCardProps {
  * y baños, badge de priceQualityScore y estado SIEMPRE con texto, nunca solo
  * color.
  */
-export function PropertyCard({ property, onEdit }: PropertyCardProps) {
+export function PropertyCard({ property, onEdit, onDeactivate }: PropertyCardProps) {
   const [photoFailed, setPhotoFailed] = useState(false);
 
   const status = STATUS_META[property.status];
@@ -109,13 +111,29 @@ export function PropertyCard({ property, onEdit }: PropertyCardProps) {
           </Text>
         </View>
 
-        {onEdit ? (
-          <Button
-            label="Editar"
-            variant="secondary"
-            onPress={onEdit}
-            accessibilityHint="Abre el formulario para editar esta propiedad"
-          />
+        {onEdit || onDeactivate ? (
+          <View style={styles.actions}>
+            {onEdit ? (
+              <View style={styles.actionHalf}>
+                <Button
+                  label="Editar"
+                  variant="secondary"
+                  onPress={onEdit}
+                  accessibilityHint="Abre el formulario para editar esta propiedad"
+                />
+              </View>
+            ) : null}
+            {onDeactivate ? (
+              <View style={styles.actionHalf}>
+                <Button
+                  label="Desactivar"
+                  variant="secondary"
+                  onPress={onDeactivate}
+                  accessibilityHint="Pide confirmación y desactiva la propiedad"
+                />
+              </View>
+            ) : null}
+          </View>
         ) : null}
       </View>
     </NeuSurface>
@@ -201,5 +219,12 @@ const styles = StyleSheet.create({
   status: {
     fontSize: font.small,
     fontWeight: font.weights.semibold,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: space.sm,
+  },
+  actionHalf: {
+    flex: 1,
   },
 });

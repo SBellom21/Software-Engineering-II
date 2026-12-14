@@ -1,9 +1,11 @@
 import { LandlordPropertySchema, UserRole, type LandlordProperty } from '@arriendos/api-types';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { NeuSurface } from '../../components/NeuSurface';
 import { PropertyCard } from '../../components/PropertyCard';
@@ -20,6 +22,10 @@ import { colors, font, radius, space } from '../../theme';
  */
 export default function LandlordHome() {
   const { status, user, logout } = useAuth();
+  const queryClient = useQueryClient();
+  const [toDeactivate, setToDeactivate] = useState<LandlordProperty | null>(null);
+  const [deactivating, setDeactivating] = useState(false);
+  const [deactivateError, setDeactivateError] = useState<string | null>(null);
 
   const properties = useQuery({
     queryKey: ['landlord-properties'],
@@ -44,6 +50,34 @@ export default function LandlordHome() {
   };
 
   const goPublish = () => router.push('/landlord/publish');
+
+  const askDeactivate = (property: LandlordProperty) => {
+    setDeactivateError(null);
+    setToDeactivate(property);
+  };
+
+  const confirmDeactivate = async () => {
+    if (!toDeactivate || deactivating) {
+      return;
+    }
+    setDeactivating(true);
+    setDeactivateError(null);
+    try {
+      await request(
+        `/landlord/properties/${toDeactivate.id}/deactivate`,
+        { method: 'POST' },
+        LandlordPropertySchema,
+      );
+      await queryClient.invalidateQueries({ queryKey: ['landlord-properties'] });
+      setToDeactivate(null);
+    } catch (error) {
+      setDeactivateError(
+        error instanceof ApiError ? error.message : errorMessage(undefined),
+      );
+    } finally {
+      setDeactivating(false);
+    }
+  };
 
   const footer = (
     <>
@@ -112,8 +146,29 @@ export default function LandlordHome() {
               ? () => router.push(`/landlord/publish?id=${property.id}`)
               : undefined
           }
+          onDeactivate={
+            property.status !== 'DEACTIVATED' ? () => askDeactivate(property) : undefined
+          }
         />
       ))}
+
+      <ConfirmModal
+        visible={toDeactivate !== null}
+        title="¿Desactivar la propiedad?"
+        message="Dejará de aparecer en el feed y se cerrarán las solicitudes pendientes. No se puede desactivar si tiene un contrato activo."
+        confirmLabel="Desactivar"
+        cancelLabel="Cancelar"
+        confirmHint="Desactiva la propiedad de forma permanente"
+        loading={deactivating}
+        error={deactivateError}
+        onConfirm={confirmDeactivate}
+        onCancel={() => {
+          if (!deactivating) {
+            setToDeactivate(null);
+            setDeactivateError(null);
+          }
+        }}
+      />
     </Screen>
   );
 }

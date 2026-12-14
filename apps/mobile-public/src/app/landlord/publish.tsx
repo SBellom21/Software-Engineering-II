@@ -720,6 +720,7 @@ export default function PublishScreen() {
         }
         confirmLabel="Salir"
         cancelLabel="Seguir editando"
+        confirmHint="Descarta lo que escribiste y sale"
         onConfirm={() => {
           setConfirmExit(false);
           router.replace('/landlord');

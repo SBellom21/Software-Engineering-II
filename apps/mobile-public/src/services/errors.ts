@@ -31,6 +31,9 @@ const MESSAGES: Record<string, string> = {
   AUTH_TOKEN_INVALID: 'No pudimos validar tu sesión. Inicia sesión de nuevo.',
   RESOURCE_NOT_FOUND: 'No encontramos lo que buscas.',
   AUTH_ROLE_FORBIDDEN: 'No tienes permiso para esta acción.',
+  PROPERTY_NOT_FOUND: 'La propiedad no existe o no te pertenece.',
+  PROPERTY_DEACTIVATED: 'Esta propiedad ya está desactivada.',
+  LEASE_ACTIVE: 'No se puede desactivar: la propiedad tiene un contrato activo.',
   SCORING_MODEL_MISSING:
     'No podemos calcular el puntaje de tu propiedad ahora. Inténtalo de nuevo más tarde.',
   INTERNAL_ERROR: 'Ocurrió un error en el servidor. Inténtalo de nuevo.',

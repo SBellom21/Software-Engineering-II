@@ -11,6 +11,12 @@ interface ConfirmModalProps {
   cancelLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Desactiva el botón de confirmar mientras dura la petición (sin doble envío). */
+  loading?: boolean;
+  /** Error de la acción (p. ej. 409 de la API) mostrado bajo el mensaje. */
+  error?: string | null;
+  /** accessibilityHint del confirmar; sin él por defecto. */
+  confirmHint?: string;
 }
 
 /**
@@ -26,6 +32,9 @@ export function ConfirmModal({
   cancelLabel,
   onConfirm,
   onCancel,
+  loading = false,
+  error = null,
+  confirmHint,
 }: ConfirmModalProps) {
   return (
     <Modal
@@ -47,9 +56,24 @@ export function ConfirmModal({
             {title}
           </Text>
           <Text style={styles.message}>{message}</Text>
+          {error ? (
+            <View accessibilityLiveRegion="polite" style={styles.errorBox}>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
           <View style={styles.actions}>
-            <Button label={confirmLabel} onPress={onConfirm} accessibilityHint="Descarta lo que escribiste y sale" />
-            <Button label={cancelLabel} variant="secondary" onPress={onCancel} />
+            <Button
+              label={confirmLabel}
+              onPress={onConfirm}
+              loading={loading}
+              accessibilityHint={confirmHint}
+            />
+            <Button
+              label={cancelLabel}
+              variant="secondary"
+              disabled={loading}
+              onPress={onCancel}
+            />
           </View>
         </NeuSurface>
       </View>
@@ -83,5 +107,16 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: space.sm,
+  },
+  errorBox: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    padding: space.sm,
+  },
+  errorText: {
+    fontSize: font.small,
+    fontWeight: font.weights.regular,
+    color: colors.danger,
   },
 });
