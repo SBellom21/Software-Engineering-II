@@ -201,5 +201,11 @@ export const LandlordPropertySchema = z.object({
   verified: z.boolean(),
   photos: z.array(PropertyPhotoSchema),
   rules: z.array(PropertyRuleSchema),
+  /**
+   * Cuestionario PROPERTY del inmueble (SurveyResponse.answers), para
+   * precargar el wizard de edición. Nullable: una fila sin SurveyResponse
+   * (o con respuestas incompletas) lo devuelve como null.
+   */
+  questionnaire: PropertyQuestionnaireSchema.nullable(),
 });
 export type LandlordProperty = z.infer<typeof LandlordPropertySchema>;

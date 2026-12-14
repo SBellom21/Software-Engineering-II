@@ -36,6 +36,13 @@ One short entry each. Add new ones at the end.
   with `https://` (no S3 upload in the prototype, so the "photo" is just a URL). The wizard
   blocks advancing from the Fotos step with fewer than 3 and offers "Usar fotos de ejemplo"
   (three `picsum.photos` seeds). Editing (PATCH) still omits `photos` entirely.
+- **2026-12-13 · Edit reuses the publish wizard (`/landlord/publish?id=`).** The card's
+  "Editar" button opens the same 5-step wizard prefilled from the cached
+  `GET /landlord/properties` (no new endpoint); the Fotos step is skipped and the submit is
+  `PATCH` parsed with `UpdatePropertySchema`. `LandlordProperty.questionnaire` (nullable) was
+  added to the response so the wizard can prefill the questionnaire — `listMine` gets it from
+  a `surveyResponses` relation include in the **same** query (no N+1); publish/update pass the
+  questionnaire they just wrote. Deactivated properties are not editable (409, BR-08).
 
 ## Pending
 

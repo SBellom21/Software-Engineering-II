@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { LandlordProperty } from '@arriendos/api-types';
+import { Button } from './Button';
 import { NeuSurface } from './NeuSurface';
 import { formatDecimalCOP } from '../utils/money';
 import { colors, font, radius, space } from '../theme';
@@ -24,6 +25,8 @@ const TYPE_LABEL: Record<LandlordProperty['type'], string> = {
 
 interface PropertyCardProps {
   property: LandlordProperty;
+  /** Abre el wizard en modo edición; sin botón si no es editable. */
+  onEdit?: () => void;
 }
 
 /**
@@ -32,7 +35,7 @@ interface PropertyCardProps {
  * y baños, badge de priceQualityScore y estado SIEMPRE con texto, nunca solo
  * color.
  */
-export function PropertyCard({ property }: PropertyCardProps) {
+export function PropertyCard({ property, onEdit }: PropertyCardProps) {
   const [photoFailed, setPhotoFailed] = useState(false);
 
   const status = STATUS_META[property.status];
@@ -105,6 +108,15 @@ export function PropertyCard({ property }: PropertyCardProps) {
             {status.label}
           </Text>
         </View>
+
+        {onEdit ? (
+          <Button
+            label="Editar"
+            variant="secondary"
+            onPress={onEdit}
+            accessibilityHint="Abre el formulario para editar esta propiedad"
+          />
+        ) : null}
       </View>
     </NeuSurface>
   );

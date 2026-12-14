@@ -26,8 +26,9 @@ function scoreFromParam(value: string | string[] | undefined): number | null {
  */
 export default function PublishedScreen() {
   const { status, user } = useAuth();
-  const params = useLocalSearchParams<{ score?: string | string[] }>();
+  const params = useLocalSearchParams<{ score?: string | string[]; edited?: string | string[] }>();
   const score = scoreFromParam(params.score);
+  const edited = Array.isArray(params.edited) ? params.edited[0] : params.edited;
 
   if (status === 'loading') {
     return <LoadingScreen />;
@@ -41,8 +42,12 @@ export default function PublishedScreen() {
 
   return (
     <Screen
-      title="¡Propiedad publicada!"
-      subtitle="Tu arriendo ya está disponible para los inquilinos."
+      title={edited === '1' ? '¡Cambios guardados!' : '¡Propiedad publicada!'}
+      subtitle={
+        edited === '1'
+          ? 'Tu propiedad se actualizó con los nuevos datos.'
+          : 'Tu arriendo ya está disponible para los inquilinos.'
+      }
       footer={
         <Button
           label="Mis propiedades"

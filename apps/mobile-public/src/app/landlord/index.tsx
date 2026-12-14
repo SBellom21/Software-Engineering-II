@@ -104,7 +104,15 @@ export default function LandlordHome() {
       ) : null}
 
       {list.map((property) => (
-        <PropertyCard key={property.id} property={property} />
+        <PropertyCard
+          key={property.id}
+          property={property}
+          onEdit={
+            property.status !== 'DEACTIVATED'
+              ? () => router.push(`/landlord/publish?id=${property.id}`)
+              : undefined
+          }
+        />
       ))}
     </Screen>
   );

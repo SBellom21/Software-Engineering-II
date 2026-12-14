@@ -83,6 +83,19 @@ function fullRow(id: number) {
     verified: false,
     photos: [{ storageRef: 'photos/a.webp', position: 0 }],
     rules: [{ ruleType: 'PETS' as const, value: 'ALLOWED' }],
+    // Incluye campos extra (bedrooms/price/…) como el answers JsonB real.
+    surveyResponses: [
+      {
+        answers: {
+          ...questionnaire,
+          bedrooms: 2,
+          bathrooms: 2,
+          price: 1_000_000,
+          neighborhoodAvgPrice: 1_000_000,
+          comparableCount: 10,
+        },
+      },
+    ],
   };
 }
 
@@ -142,6 +155,7 @@ describe('PropertiesService.publish', () => {
     expect(result.price).toBe('1000000');
     expect(result.priceQualityScore).toBe(86);
     expect(result.city).toBe('Bogotá D.C.');
+    expect(result.questionnaire).toEqual(questionnaire);
   });
 
   it('rollback: si falla el cuestionario, el error se propaga (misma transacción)', async () => {
@@ -234,6 +248,30 @@ describe('PropertiesService.listMine', () => {
     expect(where1).toEqual({ landlordId: BigInt(42) });
     expect(where2).toEqual({ landlordId: BigInt(43) });
     expect(where1).not.toEqual(where2);
+  });
+
+  it('incluye el cuestionario PROPERTY en la MISMA consulta (una sola query, sin N+1)', async () => {
+    const { prisma } = createPrismaMock();
+    prisma.property.findMany.mockResolvedValue([fullRow(1)]);
+    const service = new PropertiesService(prisma);
+
+    const properties = await service.listMine('42');
+
+    // toEqual estricto: answers JsonB trae bedrooms/price además de las 6
+    // respuestas, y solo se deben devolver los campos del cuestionario.
+    expect(properties[0]?.questionnaire).toEqual(questionnaire);
+    expect(prisma.property.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.surveyResponse).toBeUndefined();
+  });
+
+  it('devuelve questionnaire null cuando no hay SurveyResponse de la propiedad', async () => {
+    const { prisma } = createPrismaMock();
+    prisma.property.findMany.mockResolvedValue([{ ...fullRow(1), surveyResponses: [] }]);
+    const service = new PropertiesService(prisma);
+
+    const properties = await service.listMine('42');
+
+    expect(properties[0]?.questionnaire).toBeNull();
   });
 });
 

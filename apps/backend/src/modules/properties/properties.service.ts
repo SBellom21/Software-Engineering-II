@@ -39,10 +39,23 @@ const feedInclude = {
   rules: { select: { ruleType: true, value: true } },
 } satisfies Prisma.PropertyInclude;
 
-type FeedRow = Prisma.PropertyGetPayload<{ include: typeof feedInclude }>;
-type PropertyRow = Prisma.PropertyGetPayload<{ include: typeof feedInclude }>;
+/**
+ * ownerInclude = feedInclude + el cuestionario PROPERTY (SurveyResponse), en
+ * la MISMA consulta (relación incluida, sin N+1). take: 1 porque hay un solo
+ * SurveyResponse PROPERTY por propiedad.
+ */
+const ownerInclude = {
+  ...feedInclude,
+  surveyResponses: {
+    where: { target: 'PROPERTY' as const },
+    orderBy: { id: 'desc' as const },
+    take: 1,
+    select: { answers: true },
+  },
+} satisfies Prisma.PropertyInclude;
 
-const ownerInclude = feedInclude;
+type FeedRow = Prisma.PropertyGetPayload<{ include: typeof feedInclude }>;
+type PropertyRow = Prisma.PropertyGetPayload<{ include: typeof ownerInclude }>;
 
 @Injectable()
 export class PropertiesService {
@@ -185,7 +198,7 @@ export class PropertiesService {
         where: { id: property.id },
         include: ownerInclude,
       });
-      return this.toLandlordProperty(withRelations);
+      return this.toLandlordProperty(withRelations, input.questionnaire);
     });
   }
 
@@ -354,7 +367,15 @@ export class PropertiesService {
         });
       }
 
-      return this.toLandlordProperty(updated);
+      // Tras el guard de arriba las seis respuestas están completas.
+      return this.toLandlordProperty(updated, {
+        condition: questionnaire.condition,
+        lighting: questionnaire.lighting,
+        security: questionnaire.security,
+        hasLivingRoom: questionnaire.hasLivingRoom,
+        hasDiningRoom: questionnaire.hasDiningRoom,
+        hasParking: questionnaire.hasParking,
+      });
     });
   }
 
@@ -490,7 +511,10 @@ export class PropertiesService {
     };
   }
 
-  private toLandlordProperty(row: PropertyRow): LandlordProperty {
+  private toLandlordProperty(
+    row: PropertyRow,
+    questionnaire?: PropertyQuestionnaire | null,
+  ): LandlordProperty {
     return {
       id: row.id.toString(),
       title: row.title,
@@ -516,6 +540,40 @@ export class PropertiesService {
         ruleType: rule.ruleType,
         value: rule.value,
       })),
+      questionnaire:
+        questionnaire !== undefined ? questionnaire : this.questionnaireFromAnswers(row),
+    };
+  }
+
+  /**
+   * Saca las seis respuestas del cuestionario PROPERTY de las respuestas
+   * incluidas en la fila. answers JsonB también trae bedrooms/price/etc.:
+   * solo se devuelven los campos del cuestionario. Si algo falta, null.
+   */
+  private questionnaireFromAnswers(row: PropertyRow): PropertyQuestionnaire | null {
+    const answers = row.surveyResponses?.[0]?.answers;
+    if (typeof answers !== 'object' || answers === null) {
+      return null;
+    }
+    const raw = answers as Record<string, unknown>;
+    const { condition, lighting, security, hasLivingRoom, hasDiningRoom, hasParking } = raw;
+    if (
+      typeof condition !== 'string' ||
+      typeof lighting !== 'string' ||
+      typeof security !== 'string' ||
+      typeof hasLivingRoom !== 'boolean' ||
+      typeof hasDiningRoom !== 'boolean' ||
+      typeof hasParking !== 'boolean'
+    ) {
+      return null;
+    }
+    return {
+      condition: condition as PropertyQuestionnaire['condition'],
+      lighting: lighting as PropertyQuestionnaire['lighting'],
+      security: security as PropertyQuestionnaire['security'],
+      hasLivingRoom,
+      hasDiningRoom,
+      hasParking,
     };
   }
 }

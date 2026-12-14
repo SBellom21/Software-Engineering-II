@@ -5,6 +5,7 @@ import {
   MAX_OCCUPANTS_MIN,
   MIN_CONTRACT_DURATION_MAX,
   MIN_CONTRACT_DURATION_MIN,
+  UpdatePropertySchema,
   UserRole,
   propertyRuleToText,
   type LandlordProperty,
@@ -12,11 +13,11 @@ import {
   type PropertyRuleInput,
   type PropertyRuleType,
 } from '@arriendos/api-types';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { ChoiceCard } from '../../components/ChoiceCard';
@@ -120,7 +121,6 @@ const RULE_LABEL: Record<PropertyRuleType, string> = {
   MIN_CONTRACT_DURATION: 'Contrato mínimo',
 };
 
-const TOTAL_STEPS = 5;
 const MIN_PHOTOS = 3;
 const MAX_PHOTOS = 6;
 const EXAMPLE_PHOTOS = [
@@ -294,14 +294,19 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * Publicar propiedad en cinco pasos cortos con barra de progreso (mismo
- * patrón que el cuestionario del inquilino). Al salir a mitad de camino pide
- * confirmación con un modal propio (sin Alert ni window.confirm, que fallan
- * en web). El envío es uno solo, bloqueado con `submitting`.
+ * Publicar o editar una propiedad en pasos cortos con barra de progreso (mismo
+ * patrón que el cuestionario del inquilino). Con `?id=` se edita: el wizard se
+ * precarga con GET /landlord/properties y el envío es PATCH (las fotos no se
+ * editan, se salta su paso). Al salir a mitad de camino pide confirmación con
+ * un modal propio (sin Alert ni window.confirm, que fallan en web). El envío es
+ * uno solo, bloqueado con `submitting`.
  */
 export default function PublishScreen() {
   const { status, user } = useAuth();
   const queryClient = useQueryClient();
+  const { id: idParam } = useLocalSearchParams<{ id?: string }>();
+  const editId = typeof idParam === 'string' && /^\d+$/.test(idParam) ? idParam : null;
+  const isEdit = editId !== null;
 
   const [step, setStep] = useState(0);
   const [type, setType] = useState<'APARTMENT' | 'HOUSE' | null>(null);
@@ -331,12 +336,86 @@ export default function PublishScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [prefilled, setPrefilled] = useState(false);
+
+  // Misma clave que la lista: reutiliza la caché de react-query (sin endpoint nuevo).
+  const propertyQuery = useQuery({
+    queryKey: ['landlord-properties'],
+    queryFn: () =>
+      request<LandlordProperty[]>('/landlord/properties', {}, LandlordPropertySchema.array()),
+    enabled: isEdit && status === 'authenticated' && user?.role === UserRole.LANDLORD,
+  });
+  const existing = isEdit
+    ? (propertyQuery.data?.find((property) => property.id === editId) ?? null)
+    : null;
+
+  useEffect(() => {
+    if (!isEdit || prefilled || !existing) {
+      return;
+    }
+    const ruleValue = (ruleType: PropertyRuleType) =>
+      existing.rules.find((rule) => rule.ruleType === ruleType)?.value;
+    const petsValue = ruleValue('PETS');
+    const smokersValue = ruleValue('SMOKERS');
+
+    setType(existing.type);
+    setTitle(existing.title ?? '');
+    setAddress(existing.address);
+    setNeighborhood(existing.neighborhood);
+    setPriceDigits(digitsOnly(existing.price));
+    setBedrooms(String(existing.bedrooms));
+    setBathrooms(String(existing.bathrooms));
+    setAreaM2(existing.areaM2 === null ? '' : String(existing.areaM2));
+    setFloor(existing.floor === null ? '' : String(existing.floor));
+    setAmenities(existing.amenities);
+    setPets(petsValue === 'ALLOWED' || petsValue === 'SI');
+    setSmokers(smokersValue === 'ALLOWED' || smokersValue === 'SI');
+    setMaxOccupants(ruleValue('MAX_OCCUPANTS') ?? '');
+    setMinDuration(ruleValue('MIN_CONTRACT_DURATION') ?? '');
+    if (existing.questionnaire) {
+      setCondition(existing.questionnaire.condition);
+      setLighting(existing.questionnaire.lighting);
+      setSecurity(existing.questionnaire.security);
+      setHasLivingRoom(existing.questionnaire.hasLivingRoom);
+      setHasDiningRoom(existing.questionnaire.hasDiningRoom);
+      setHasParking(existing.questionnaire.hasParking);
+    }
+    setPhotos(
+      [...existing.photos]
+        .sort((a, b) => a.position - b.position)
+        .map((photo) => photo.storageRef),
+    );
+    setPrefilled(true);
+  }, [isEdit, prefilled, existing]);
 
   if (status === 'loading') {
     return <LoadingScreen />;
   }
   if (status === 'anonymous' || !user || user.role !== UserRole.LANDLORD) {
     return <Redirect href="/" />;
+  }
+  if (isEdit && propertyQuery.isLoading) {
+    return <LoadingScreen />;
+  }
+  if (isEdit && (propertyQuery.isError || (propertyQuery.isSuccess && !existing))) {
+    return (
+      <Screen title="Editar propiedad" subtitle="No se pudo cargar la propiedad." footer={
+        <Button
+          label="Mis propiedades"
+          onPress={() => router.replace('/landlord')}
+          accessibilityHint="Vuelve a la lista de tus propiedades"
+        />
+      }>
+        <View style={styles.formError} accessibilityLiveRegion="polite">
+          <Ionicons name="alert-circle" size={18} color={colors.danger} />
+          <Text style={styles.formErrorText}>
+            {propertyQuery.isError && propertyQuery.error instanceof ApiError
+              ? propertyQuery.error.message
+              : 'La propiedad no existe o no te pertenece.'}
+          </Text>
+        </View>
+      </Screen>
+    );
   }
 
   const setFieldError = (field: string, message?: string) => {
@@ -350,6 +429,11 @@ export default function PublishScreen() {
       return next;
     });
   };
+
+  // En edición se salta el paso de fotos (no se editan); el resto es igual.
+  const visibleSteps = isEdit ? [0, 1, 2, 4] : [0, 1, 2, 3, 4];
+  const stepCount = visibleSteps.length;
+  const currentIndex = visibleSteps.indexOf(step);
 
   const goTo = (nextStep: number) => {
     setFormError(null);
@@ -444,12 +528,12 @@ export default function PublishScreen() {
       return;
     }
 
-    if (step < TOTAL_STEPS - 1) {
-      goTo(step + 1);
+    if (currentIndex < stepCount - 1) {
+      goTo(visibleSteps[currentIndex + 1] ?? step);
       return;
     }
 
-    const parsed = CreatePropertySchema.safeParse(buildDto());
+    const parsed = (isEdit ? UpdatePropertySchema : CreatePropertySchema).safeParse(buildDto());
     if (!parsed.success) {
       setFieldErrors(zodFieldErrors(parsed.error));
       setFormError('Revisa los datos marcados.');
@@ -459,14 +543,20 @@ export default function PublishScreen() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      const created = await request<LandlordProperty>(
-        '/landlord/properties',
-        { method: 'POST', body: parsed.data },
+      const saved = await request<LandlordProperty>(
+        isEdit ? `/landlord/properties/${editId}` : '/landlord/properties',
+        { method: isEdit ? 'PATCH' : 'POST', body: parsed.data },
         LandlordPropertySchema,
       );
       await queryClient.invalidateQueries({ queryKey: ['landlord-properties'] });
-      const score = created.priceQualityScore;
-      router.replace(`/landlord/published${score === null ? '' : `?score=${String(score)}`}`);
+      const score = saved.priceQualityScore;
+      const query = [
+        score === null ? null : `score=${String(score)}`,
+        isEdit ? 'edited=1' : null,
+      ]
+        .filter((part) => part !== null)
+        .join('&');
+      router.replace(`/landlord/published${query ? `?${query}` : ''}`);
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);
@@ -520,7 +610,7 @@ export default function PublishScreen() {
     hasParking !== null ||
     photos.length > 0;
 
-  const isLast = step === TOTAL_STEPS - 1;
+  const isLast = currentIndex === stepCount - 1;
 
   const optionError = (field: string) =>
     fieldErrors[field] ? (
@@ -571,17 +661,27 @@ export default function PublishScreen() {
 
   return (
     <Screen
-      title="Publicar propiedad"
-      subtitle="Cinco pasos cortos y tu arriendo queda disponible."
+      title={isEdit ? 'Editar propiedad' : 'Publicar propiedad'}
+      subtitle={
+        isEdit
+          ? 'Actualiza los datos de tu arriendo; las fotos no se modifican.'
+          : 'Cinco pasos cortos y tu arriendo queda disponible.'
+      }
       scroll
       inlineFooter
       footer={
         <>
           <Button
-            label={isLast ? 'Publicar propiedad' : 'Siguiente'}
+            label={isLast ? (isEdit ? 'Guardar cambios' : 'Publicar propiedad') : 'Siguiente'}
             onPress={onNext}
             loading={submitting}
-            accessibilityHint={isLast ? 'Publica tu propiedad' : 'Pasa al siguiente paso'}
+            accessibilityHint={
+              isLast
+                ? isEdit
+                  ? 'Guarda los cambios de la propiedad'
+                  : 'Publica tu propiedad'
+                : 'Pasa al siguiente paso'
+            }
           />
           <View style={styles.footerRow}>
             {step > 0 ? (
@@ -589,7 +689,7 @@ export default function PublishScreen() {
                 label="Atrás"
                 variant="secondary"
                 disabled={submitting}
-                onPress={() => goTo(step - 1)}
+                onPress={() => goTo(visibleSteps[currentIndex - 1] ?? step)}
                 style={styles.footerHalf}
               />
             ) : null}
@@ -612,8 +712,12 @@ export default function PublishScreen() {
     >
       <ConfirmModal
         visible={confirmExit}
-        title="¿Salir de publicar?"
-        message="Si sales ahora, perderás todo lo que escribiste en este formulario."
+        title={isEdit ? '¿Salir de editar?' : '¿Salir de publicar?'}
+        message={
+          isEdit
+            ? 'Si sales ahora, perderás los cambios que no hayas guardado.'
+            : 'Si sales ahora, perderás todo lo que escribiste en este formulario.'
+        }
         confirmLabel="Salir"
         cancelLabel="Seguir editando"
         onConfirm={() => {
@@ -623,7 +727,11 @@ export default function PublishScreen() {
         onCancel={() => setConfirmExit(false)}
       />
 
-      <ProgressBar label={`Paso ${step + 1} de ${TOTAL_STEPS}`} current={step + 1} total={TOTAL_STEPS} />
+      <ProgressBar
+        label={`Paso ${String(currentIndex + 1)} de ${String(stepCount)}`}
+        current={currentIndex + 1}
+        total={stepCount}
+      />
 
       {formError ? (
         <View accessibilityLiveRegion="polite" style={styles.formError}>
@@ -1042,9 +1150,11 @@ export default function PublishScreen() {
             <SummaryRow
               label="Fotos"
               value={
-                photos.length >= MIN_PHOTOS
-                  ? `${String(photos.length)} fotos`
-                  : `${String(photos.length)} (mínimo ${String(MIN_PHOTOS)})`
+                isEdit
+                  ? `${String(photos.length)} fotos (no se editan)`
+                  : photos.length >= MIN_PHOTOS
+                    ? `${String(photos.length)} fotos`
+                    : `${String(photos.length)} (mínimo ${String(MIN_PHOTOS)})`
               }
             />
           </NeuSurface>
