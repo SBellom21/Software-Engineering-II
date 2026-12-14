@@ -77,6 +77,11 @@ describe('CreatePropertySchema valida las reglas del body', () => {
       { ruleType: 'MAX_OCCUPANTS' as const, value: '3' },
       { ruleType: 'MIN_CONTRACT_DURATION' as const, value: '12' },
     ],
+    photos: [
+      { storageRef: 'https://picsum.photos/seed/arriendo1/800/600', position: 0 },
+      { storageRef: 'https://picsum.photos/seed/arriendo2/800/600', position: 1 },
+      { storageRef: 'https://picsum.photos/seed/arriendo3/800/600', position: 2 },
+    ],
     questionnaire: {
       condition: 'GOOD' as const,
       lighting: 'GOOD' as const,
@@ -97,5 +102,67 @@ describe('CreatePropertySchema valida las reglas del body', () => {
       rules: [{ ruleType: 'PETS', value: 'SI' }],
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe('CreatePropertySchema valida las fotos (3–6 https)', () => {
+  const photo = (position: number) => ({
+    storageRef: `https://picsum.photos/seed/foto${String(position)}/800/600`,
+    position,
+  });
+
+  const base = {
+    type: 'APARTMENT' as const,
+    address: 'Calle 1 #2-3',
+    neighborhood: 'Chapinero',
+    price: 1_000_000,
+    bedrooms: 2,
+    bathrooms: 1,
+    rules: [{ ruleType: 'PETS' as const, value: 'NOT_ALLOWED' }],
+    photos: [photo(0), photo(1), photo(2)],
+    questionnaire: {
+      condition: 'GOOD' as const,
+      lighting: 'GOOD' as const,
+      security: 'PARTIAL' as const,
+      hasLivingRoom: true,
+      hasDiningRoom: false,
+      hasParking: true,
+    },
+  };
+
+  it('acepta entre 3 y 6 fotos https', () => {
+    expect(CreatePropertySchema.safeParse(base).success).toBe(true);
+    expect(
+      CreatePropertySchema.safeParse({ ...base, photos: [0, 1, 2, 3, 4, 5].map(photo) }).success,
+    ).toBe(true);
+  });
+
+  it('rechaza menos de 3 fotos', () => {
+    expect(CreatePropertySchema.safeParse({ ...base, photos: [photo(0)] }).success).toBe(false);
+    expect(
+      CreatePropertySchema.safeParse({ ...base, photos: [photo(0), photo(1)] }).success,
+    ).toBe(false);
+  });
+
+  it('rechaza más de 6 fotos', () => {
+    const result = CreatePropertySchema.safeParse({
+      ...base,
+      photos: [0, 1, 2, 3, 4, 5, 6].map(photo),
+    });
+    expect(result.success).toBe(false);
+    expect(result.success === false && result.error.issues[0]?.message).toContain('6');
+  });
+
+  it('rechaza fotos sin https', () => {
+    const result = CreatePropertySchema.safeParse({
+      ...base,
+      photos: [{ storageRef: 'http://picsum.photos/1', position: 0 }, photo(1), photo(2)],
+    });
+    expect(result.success).toBe(false);
+    expect(result.success === false && result.error.issues[0]?.message).toContain('https://');
+  });
+
+  it('rechaza el publicar sin fotos', () => {
+    expect(CreatePropertySchema.safeParse({ ...base, photos: undefined }).success).toBe(false);
   });
 });

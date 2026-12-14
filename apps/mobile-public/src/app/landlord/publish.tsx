@@ -121,7 +121,13 @@ const RULE_LABEL: Record<PropertyRuleType, string> = {
 };
 
 const TOTAL_STEPS = 5;
+const MIN_PHOTOS = 3;
 const MAX_PHOTOS = 6;
+const EXAMPLE_PHOTOS = [
+  'https://picsum.photos/seed/arriendo1/800/600',
+  'https://picsum.photos/seed/arriendo2/800/600',
+  'https://picsum.photos/seed/arriendo3/800/600',
+];
 const MAX_AMENITIES = 50;
 const MAX_PRICE = 9_999_999_999;
 
@@ -387,6 +393,12 @@ export default function PublishScreen() {
       if (hasLivingRoom === null) errors.hasLivingRoom = 'Elige Sí o No para continuar.';
       if (hasDiningRoom === null) errors.hasDiningRoom = 'Elige Sí o No para continuar.';
       if (hasParking === null) errors.hasParking = 'Elige Sí o No para continuar.';
+    } else if (step === 3) {
+      if (photos.length < MIN_PHOTOS) {
+        errors.photo = `Agrega al menos ${String(MIN_PHOTOS)} fotos para publicar.`;
+      } else if (photos.length > MAX_PHOTOS) {
+        errors.photo = `Puedes agregar hasta ${String(MAX_PHOTOS)} fotos.`;
+      }
     }
 
     setFieldErrors(errors);
@@ -919,8 +931,8 @@ export default function PublishScreen() {
         <>
           <Text style={styles.stepTitle}>Fotos</Text>
           <Text style={styles.stepHelp}>
-            Pega hasta {MAX_PHOTOS} URLs de imágenes (https). Si no agregas ninguna, la tarjeta
-            mostrará una imagen de relleno.
+            Pega entre {String(MIN_PHOTOS)} y {String(MAX_PHOTOS)} URLs de imágenes (https) para
+            publicar.
           </Text>
 
           <Input
@@ -937,13 +949,30 @@ export default function PublishScreen() {
               )
             }
             error={fieldErrors.photo}
-            hint={`Máximo ${MAX_PHOTOS} fotos, una URL https de hasta 500 caracteres cada una.`}
+            hint={`Entre ${String(MIN_PHOTOS)} y ${String(
+              MAX_PHOTOS,
+            )} fotos, una URL https de hasta 500 caracteres cada una.`}
             placeholder="https://ejemplo.com/foto.jpg"
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
           />
-          <Button label="Agregar foto" variant="secondary" onPress={addPhoto} />
+          <View style={styles.photoActions}>
+            <View style={styles.photoAction}>
+              <Button label="Agregar foto" variant="secondary" onPress={addPhoto} />
+            </View>
+            <View style={styles.photoAction}>
+              <Button
+                label="Usar fotos de ejemplo"
+                variant="secondary"
+                accessibilityHint="Rellena la lista con tres fotos de ejemplo"
+                onPress={() => {
+                  setPhotos(EXAMPLE_PHOTOS);
+                  setFieldError('photo');
+                }}
+              />
+            </View>
+          </View>
 
           <View style={styles.list}>
             {photos.map((url, index) => (
@@ -1012,7 +1041,11 @@ export default function PublishScreen() {
             <SummaryRow label="Seguridad" value={security ? SECURITY_LABEL[security] : ''} />
             <SummaryRow
               label="Fotos"
-              value={photos.length > 0 ? `${photos.length} agregadas` : 'Ninguna (habrá relleno)'}
+              value={
+                photos.length >= MIN_PHOTOS
+                  ? `${String(photos.length)} fotos`
+                  : `${String(photos.length)} (mínimo ${String(MIN_PHOTOS)})`
+              }
             />
           </NeuSurface>
         </>
@@ -1114,6 +1147,14 @@ const styles = StyleSheet.create({
   list: {
     gap: space.sm,
     width: '100%',
+  },
+  photoActions: {
+    flexDirection: 'row',
+    gap: space.sm,
+    width: '100%',
+  },
+  photoAction: {
+    flex: 1,
   },
   photoRow: {
     flexDirection: 'row',

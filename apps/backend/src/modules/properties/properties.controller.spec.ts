@@ -125,6 +125,11 @@ describe('LandlordPropertiesController', () => {
     bedrooms: 2,
     bathrooms: 2,
     rules: [{ ruleType: 'PETS' as const, value: 'ALLOWED' }],
+    photos: [
+      { storageRef: 'https://picsum.photos/seed/arriendo1/800/600', position: 0 },
+      { storageRef: 'https://picsum.photos/seed/arriendo2/800/600', position: 1 },
+      { storageRef: 'https://picsum.photos/seed/arriendo3/800/600', position: 2 },
+    ],
     questionnaire: {
       condition: 'NEW_OR_REMODELED' as const,
       lighting: 'EXCELLENT' as const,
@@ -258,6 +263,39 @@ describe('LandlordPropertiesController', () => {
     expect(pipe.transform(body)).toMatchObject({
       rules: [{ ruleType: 'PETS', value: 'ALLOWED' }],
     });
+  });
+
+  it('CreatePropertySchema rechaza menos de 3 fotos con 400 VALIDATION_ERROR', () => {
+    const pipe = new ZodValidationPipe(CreatePropertySchema);
+
+    try {
+      pipe.transform({ ...body, photos: body.photos.slice(0, 2) });
+      throw new Error('esperaba 400');
+    } catch (error) {
+      expect((error as HttpException).getStatus()).toBe(400);
+      expect((error as HttpException).getResponse()).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        detail: expect.stringContaining('photos'),
+      });
+    }
+  });
+
+  it('CreatePropertySchema rechaza una foto sin https con 400 VALIDATION_ERROR', () => {
+    const pipe = new ZodValidationPipe(CreatePropertySchema);
+
+    try {
+      pipe.transform({
+        ...body,
+        photos: [{ storageRef: 'http://insecure.example/foto.jpg', position: 0 }, ...body.photos],
+      });
+      throw new Error('esperaba 400');
+    } catch (error) {
+      expect((error as HttpException).getStatus()).toBe(400);
+      expect((error as HttpException).getResponse()).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        detail: expect.stringContaining('https://'),
+      });
+    }
   });
 
   it('deactivate pasa el id del arrendador autenticado y el id de la URL', async () => {

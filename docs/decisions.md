@@ -31,6 +31,11 @@ One short entry each. Add new ones at the end.
   integers in text (VARCHAR stays). The read schema (`PropertyRuleSchema`) still accepts any
   string so legacy rows keep rendering; `propertyRuleToText()` is the single place that turns a
   rule into Spanish, tolerant of `SI`/`NO` (unknown values read as "not allowed").
+- **2026-12-13 · Photos: 3–6 https URLs required to publish.** `CreatePropertySchema.photos`
+  is now required with `PHOTOS_MIN = 3` / `PHOTOS_MAX = 6` and every `storageRef` must start
+  with `https://` (no S3 upload in the prototype, so the "photo" is just a URL). The wizard
+  blocks advancing from the Fotos step with fewer than 3 and offers "Usar fotos de ejemplo"
+  (three `picsum.photos` seeds). Editing (PATCH) still omits `photos` entirely.
 
 ## Pending
 

@@ -12,6 +12,12 @@ const questionnaire: PropertyQuestionnaire = {
   hasParking: true,
 };
 
+const photos = [
+  { storageRef: 'https://picsum.photos/seed/arriendo1/800/600', position: 0 },
+  { storageRef: 'https://picsum.photos/seed/arriendo2/800/600', position: 1 },
+  { storageRef: 'https://picsum.photos/seed/arriendo3/800/600', position: 2 },
+];
+
 const basePublish: CreatePropertyDto & { landlordId: string } = {
   landlordId: '10',
   type: PropertyType.APARTMENT,
@@ -21,6 +27,7 @@ const basePublish: CreatePropertyDto & { landlordId: string } = {
   bedrooms: 2,
   bathrooms: 2,
   rules: [{ ruleType: 'PETS', value: 'ALLOWED' }],
+  photos,
   questionnaire,
 };
 
@@ -114,6 +121,9 @@ describe('PropertiesService.publish', () => {
       data: [
         expect.objectContaining({ ruleType: 'PETS', value: 'ALLOWED' }),
       ],
+    });
+    expect(tx.propertyPhoto.createMany).toHaveBeenCalledWith({
+      data: photos.map((photo) => expect.objectContaining(photo)),
     });
     // price == avg → banda 26 + máximos 60 = 86
     expect(tx.surveyResponse.create).toHaveBeenCalledWith({

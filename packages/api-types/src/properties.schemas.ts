@@ -126,9 +126,20 @@ export const PropertyRuleInputSchema = z
   });
 export type PropertyRuleInput = z.infer<typeof PropertyRuleInputSchema>;
 
-/** Solo URL/storageRef + posición; no hay subida a S3 en el prototipo. */
+/** Fotos al publicar: entre 3 y 6 (la edición no toca las fotos). */
+export const PHOTOS_MIN = 3;
+export const PHOTOS_MAX = 6;
+
+/**
+ * Solo URL https + posición; no hay subida a S3 en el prototipo.
+ * La lectura (PropertyPhotoSchema) no valida el formato.
+ */
 export const PropertyPhotoInputSchema = z.object({
-  storageRef: z.string().min(1).max(500),
+  storageRef: z
+    .string()
+    .min(1)
+    .max(500)
+    .regex(/^https:\/\//, 'La URL debe empezar con https://'),
   position: z.number().int().min(0),
 });
 export type PropertyPhotoInput = z.infer<typeof PropertyPhotoInputSchema>;
@@ -147,7 +158,7 @@ export const CreatePropertySchema = z.object({
   floor: z.number().int().min(-200).max(500).optional(),
   amenities: z.array(z.string().min(1).max(100)).max(50).optional(),
   rules: z.array(PropertyRuleInputSchema).max(20),
-  photos: z.array(PropertyPhotoInputSchema).max(30).optional(),
+  photos: z.array(PropertyPhotoInputSchema).min(PHOTOS_MIN).max(PHOTOS_MAX),
   questionnaire: PropertyQuestionnaireSchema,
 });
 export type CreatePropertyDto = z.infer<typeof CreatePropertySchema>;
