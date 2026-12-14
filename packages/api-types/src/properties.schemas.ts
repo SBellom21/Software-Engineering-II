@@ -65,11 +65,65 @@ export const PropertyQuestionnaireSchema = z.object({
 });
 export type PropertyQuestionnaire = z.infer<typeof PropertyQuestionnaireSchema>;
 
-export const PropertyRuleInputSchema = z.object({
-  ruleType: PropertyRuleTypeSchema,
-  /** VARCHAR(100) en la DB. */
-  value: z.string().min(1).max(100),
-});
+/** Formato único al ESCRIBIR reglas booleanas PETS/SMOKERS. */
+export const BooleanRuleValueSchema = z.enum(['ALLOWED', 'NOT_ALLOWED']);
+export type BooleanRuleValue = z.infer<typeof BooleanRuleValueSchema>;
+
+/** Límites de las reglas numéricas (entero en texto, VARCHAR(100) en la DB). */
+export const MAX_OCCUPANTS_MIN = 1;
+export const MAX_OCCUPANTS_MAX = 20;
+export const MIN_CONTRACT_DURATION_MIN = 1;
+export const MIN_CONTRACT_DURATION_MAX = 60;
+
+function isIntegerInRange(value: string, min: number, max: number): boolean {
+  if (!/^\d+$/.test(value)) {
+    return false;
+  }
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= min && n <= max;
+}
+
+/**
+ * Validación al escribir (create/update): PETS/SMOKERS solo ALLOWED/NOT_ALLOWED,
+ * MAX_OCCUPANTS 1–20 y MIN_CONTRACT_DURATION 1–60 como entero en texto.
+ * La lectura (PropertyRuleSchema) sigue siendo string libre para tolerar
+ * filas legadas con 'SI'/'NO'.
+ */
+export const PropertyRuleInputSchema = z
+  .object({
+    ruleType: PropertyRuleTypeSchema,
+    /** VARCHAR(100) en la DB. */
+    value: z.string().min(1).max(100),
+  })
+  .superRefine((rule, ctx) => {
+    if (rule.ruleType === 'PETS' || rule.ruleType === 'SMOKERS') {
+      if (rule.value !== 'ALLOWED' && rule.value !== 'NOT_ALLOWED') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['value'],
+          message: 'El valor debe ser ALLOWED o NOT_ALLOWED.',
+        });
+      }
+      return;
+    }
+    if (rule.ruleType === 'MAX_OCCUPANTS') {
+      if (!isIntegerInRange(rule.value, MAX_OCCUPANTS_MIN, MAX_OCCUPANTS_MAX)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['value'],
+          message: `Debe ser un entero entre ${MAX_OCCUPANTS_MIN} y ${MAX_OCCUPANTS_MAX}.`,
+        });
+      }
+      return;
+    }
+    if (!isIntegerInRange(rule.value, MIN_CONTRACT_DURATION_MIN, MIN_CONTRACT_DURATION_MAX)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['value'],
+        message: `Debe ser un entero entre ${MIN_CONTRACT_DURATION_MIN} y ${MIN_CONTRACT_DURATION_MAX}.`,
+      });
+    }
+  });
 export type PropertyRuleInput = z.infer<typeof PropertyRuleInputSchema>;
 
 /** Solo URL/storageRef + posición; no hay subida a S3 en el prototipo. */

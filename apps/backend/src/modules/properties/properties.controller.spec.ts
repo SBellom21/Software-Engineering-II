@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { UpdatePropertySchema, UserRole } from '@arriendos/api-types';
+import { CreatePropertySchema, UpdatePropertySchema, UserRole } from '@arriendos/api-types';
 import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../auth';
 import { XUserIdGuard, ZodValidationPipe } from '../interactions';
 import { LandlordPropertiesController } from './landlord-properties.controller';
@@ -124,7 +124,7 @@ describe('LandlordPropertiesController', () => {
     price: 1_000_000,
     bedrooms: 2,
     bathrooms: 2,
-    rules: [{ ruleType: 'PETS' as const, value: 'PERMITIDOS' }],
+    rules: [{ ruleType: 'PETS' as const, value: 'ALLOWED' }],
     questionnaire: {
       condition: 'NEW_OR_REMODELED' as const,
       lighting: 'EXCELLENT' as const,
@@ -232,6 +232,32 @@ describe('LandlordPropertiesController', () => {
         code: 'VALIDATION_ERROR',
       });
     }
+  });
+
+  it('CreatePropertySchema rechaza una regla en el formato legado SI con 400 VALIDATION_ERROR', () => {
+    const pipe = new ZodValidationPipe(CreatePropertySchema);
+
+    try {
+      pipe.transform({
+        ...body,
+        rules: [{ ruleType: 'PETS', value: 'SI' }],
+      });
+      throw new Error('esperaba 400');
+    } catch (error) {
+      expect((error as HttpException).getStatus()).toBe(400);
+      expect((error as HttpException).getResponse()).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        detail: expect.stringContaining('rules.0.value'),
+      });
+    }
+  });
+
+  it('CreatePropertySchema acepta una regla booleana en el formato nuevo', () => {
+    const pipe = new ZodValidationPipe(CreatePropertySchema);
+
+    expect(pipe.transform(body)).toMatchObject({
+      rules: [{ ruleType: 'PETS', value: 'ALLOWED' }],
+    });
   });
 
   it('deactivate pasa el id del arrendador autenticado y el id de la URL', async () => {

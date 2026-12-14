@@ -1,9 +1,16 @@
 import {
   CreatePropertySchema,
   LandlordPropertySchema,
+  MAX_OCCUPANTS_MAX,
+  MAX_OCCUPANTS_MIN,
+  MIN_CONTRACT_DURATION_MAX,
+  MIN_CONTRACT_DURATION_MIN,
   UserRole,
+  propertyRuleToText,
   type LandlordProperty,
   type PropertyQuestionnaire,
+  type PropertyRuleInput,
+  type PropertyRuleType,
 } from '@arriendos/api-types';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -106,6 +113,12 @@ const SECURITY_LABEL: Record<Security, string> = {
   PARTIAL: 'Parcial',
   BASIC: 'Básica',
 };
+const RULE_LABEL: Record<PropertyRuleType, string> = {
+  PETS: 'Mascotas',
+  SMOKERS: 'Fumadores',
+  MAX_OCCUPANTS: 'Ocupantes',
+  MIN_CONTRACT_DURATION: 'Contrato mínimo',
+};
 
 const TOTAL_STEPS = 5;
 const MAX_PHOTOS = 6;
@@ -191,8 +204,8 @@ function areaError(raw: string): string | undefined {
   return undefined;
 }
 
-/** Valor de regla numérico: entero >= 1 y máximo 100 caracteres (VARCHAR(100)). */
-function ruleCountError(raw: string): string | undefined {
+/** Valor de regla numérico: entero en texto, MAX_OCCUPANTS 1–20, MIN_CONTRACT_DURATION 1–60. */
+function ruleCountError(raw: string, min: number, max: number): string | undefined {
   const value = raw.trim();
   if (!value) {
     return 'Este campo es obligatorio.';
@@ -203,11 +216,15 @@ function ruleCountError(raw: string): string | undefined {
   if (value.length > 100) {
     return 'Máximo 100 caracteres.';
   }
-  if (Number(value) < 1) {
-    return 'Debe ser al menos 1.';
-  }
-  if (!Number.isSafeInteger(Number(value))) {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) {
     return 'Número demasiado grande.';
+  }
+  if (n < min) {
+    return `Debe ser al menos ${min}.`;
+  }
+  if (n > max) {
+    return `Debe ser como máximo ${max}.`;
   }
   return undefined;
 }
@@ -355,9 +372,13 @@ export default function PublishScreen() {
       const floorError = intError(floor, -200, 500, false);
       if (floorError) errors.floor = floorError;
     } else if (step === 1) {
-      const occupantsError = ruleCountError(maxOccupants);
+      const occupantsError = ruleCountError(maxOccupants, MAX_OCCUPANTS_MIN, MAX_OCCUPANTS_MAX);
       if (occupantsError) errors.maxOccupants = occupantsError;
-      const durationError = ruleCountError(minDuration);
+      const durationError = ruleCountError(
+        minDuration,
+        MIN_CONTRACT_DURATION_MIN,
+        MIN_CONTRACT_DURATION_MAX,
+      );
       if (durationError) errors.minDuration = durationError;
     } else if (step === 2) {
       if (!condition) errors.condition = 'Elige una opción para continuar.';
@@ -372,6 +393,13 @@ export default function PublishScreen() {
     return Object.keys(errors).length === 0;
   };
 
+  const rulesForSubmit = (): PropertyRuleInput[] => [
+    { ruleType: 'PETS', value: pets ? 'ALLOWED' : 'NOT_ALLOWED' },
+    { ruleType: 'SMOKERS', value: smokers ? 'ALLOWED' : 'NOT_ALLOWED' },
+    { ruleType: 'MAX_OCCUPANTS', value: maxOccupants.trim() },
+    { ruleType: 'MIN_CONTRACT_DURATION', value: minDuration.trim() },
+  ];
+
   const buildDto = () => ({
     type,
     title: title.trim() || undefined,
@@ -383,12 +411,7 @@ export default function PublishScreen() {
     areaM2: areaM2.trim() ? Number(areaM2) : undefined,
     floor: floor.trim() ? Number(floor) : undefined,
     amenities: amenities.length > 0 ? amenities : undefined,
-    rules: [
-      { ruleType: 'PETS', value: pets ? 'SI' : 'NO' },
-      { ruleType: 'SMOKERS', value: smokers ? 'SI' : 'NO' },
-      { ruleType: 'MAX_OCCUPANTS', value: maxOccupants.trim() },
-      { ruleType: 'MIN_CONTRACT_DURATION', value: minDuration.trim() },
-    ],
+    rules: rulesForSubmit(),
     photos: photos.map((storageRef, position) => ({ storageRef, position })),
     questionnaire: {
       condition,
@@ -788,9 +811,14 @@ export default function PublishScreen() {
               setMaxOccupants(digitsOnly(text));
               setFieldError('maxOccupants');
             }}
-            onBlur={() => setFieldError('maxOccupants', ruleCountError(maxOccupants))}
+            onBlur={() =>
+              setFieldError(
+                'maxOccupants',
+                ruleCountError(maxOccupants, MAX_OCCUPANTS_MIN, MAX_OCCUPANTS_MAX),
+              )
+            }
             error={fieldErrors.maxOccupants}
-            hint="Número entero desde 1."
+            hint={`Número entero entre ${String(MAX_OCCUPANTS_MIN)} y ${String(MAX_OCCUPANTS_MAX)}.`}
             keyboardType="numeric"
             placeholder="Ej. 4"
           />
@@ -801,9 +829,16 @@ export default function PublishScreen() {
               setMinDuration(digitsOnly(text));
               setFieldError('minDuration');
             }}
-            onBlur={() => setFieldError('minDuration', ruleCountError(minDuration))}
+            onBlur={() =>
+              setFieldError(
+                'minDuration',
+                ruleCountError(minDuration, MIN_CONTRACT_DURATION_MIN, MIN_CONTRACT_DURATION_MAX),
+              )
+            }
             error={fieldErrors.minDuration}
-            hint="Número entero desde 1, en meses. Por ejemplo 12."
+            hint={`Número entero entre ${String(MIN_CONTRACT_DURATION_MIN)} y ${String(
+              MIN_CONTRACT_DURATION_MAX,
+            )}, en meses. Por ejemplo 12.`}
             keyboardType="numeric"
             placeholder="Ej. 12"
           />
@@ -959,10 +994,13 @@ export default function PublishScreen() {
               label="Amenidades"
               value={amenities.length > 0 ? amenities.join(', ') : 'Ninguna'}
             />
-            <SummaryRow label="Mascotas" value={pets ? 'Permitidas' : 'No permitidas'} />
-            <SummaryRow label="Fumadores" value={smokers ? 'Permitidos' : 'No permitidos'} />
-            <SummaryRow label="Máximo de ocupantes" value={maxOccupants} />
-            <SummaryRow label="Duración mínima" value={`${minDuration} meses`} />
+            {rulesForSubmit().map((rule) => (
+              <SummaryRow
+                key={rule.ruleType}
+                label={RULE_LABEL[rule.ruleType]}
+                value={propertyRuleToText(rule)}
+              />
+            ))}
             <SummaryRow label="Sala" value={hasLivingRoom ? 'Sí' : 'No'} />
             <SummaryRow label="Comedor" value={hasDiningRoom ? 'Sí' : 'No'} />
             <SummaryRow label="Parqueadero" value={hasParking ? 'Sí' : 'No'} />

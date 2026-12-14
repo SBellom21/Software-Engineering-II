@@ -25,6 +25,12 @@ One short entry each. Add new ones at the end.
 - **2026-12-07 · Deactivating a property, in one transaction:** PENDING likes become REJECTED
   silently, ACTIVE requests become CLOSED, existing matches are kept; decide() rejects ACCEPT
   with 409 when the property is not AVAILABLE. An ACTIVE lease blocks deactivation (409).
+- **2026-12-13 · Property rules: typed write format.** `PropertyRuleInputSchema` now validates
+  on write: `PETS`/`SMOKERS` must be `ALLOWED`/`NOT_ALLOWED` (the old `SI`/`NO` was the
+  wizard's typo-prone free text), `MAX_OCCUPANTS` 1–20 and `MIN_CONTRACT_DURATION` 1–60 as
+  integers in text (VARCHAR stays). The read schema (`PropertyRuleSchema`) still accepts any
+  string so legacy rows keep rendering; `propertyRuleToText()` is the single place that turns a
+  rule into Spanish, tolerant of `SI`/`NO` (unknown values read as "not allowed").
 
 ## Pending
 

@@ -20,7 +20,7 @@ const basePublish: CreatePropertyDto & { landlordId: string } = {
   price: 1_000_000,
   bedrooms: 2,
   bathrooms: 2,
-  rules: [{ ruleType: 'PETS', value: 'PERMITIDOS' }],
+  rules: [{ ruleType: 'PETS', value: 'ALLOWED' }],
   questionnaire,
 };
 
@@ -75,7 +75,7 @@ function fullRow(id: number) {
     priceQualityScore: 86,
     verified: false,
     photos: [{ storageRef: 'photos/a.webp', position: 0 }],
-    rules: [{ ruleType: 'PETS' as const, value: 'PERMITIDOS' }],
+    rules: [{ ruleType: 'PETS' as const, value: 'ALLOWED' }],
   };
 }
 
@@ -112,7 +112,7 @@ describe('PropertiesService.publish', () => {
     );
     expect(tx.propertyRule.createMany).toHaveBeenCalledWith({
       data: [
-        expect.objectContaining({ ruleType: 'PETS', value: 'PERMITIDOS' }),
+        expect.objectContaining({ ruleType: 'PETS', value: 'ALLOWED' }),
       ],
     });
     // price == avg → banda 26 + máximos 60 = 86
@@ -236,7 +236,7 @@ describe('PropertiesService.update (PATCH)', () => {
     landlordId: '10',
     propertyId: '1',
     price: 500_000,
-    rules: [{ ruleType: 'SMOKERS' as const, value: 'NO' }],
+    rules: [{ ruleType: 'SMOKERS' as const, value: 'NOT_ALLOWED' }],
     questionnaire,
   };
 
@@ -281,7 +281,7 @@ describe('PropertiesService.update (PATCH)', () => {
 
     expect(tx.propertyRule.deleteMany).toHaveBeenCalledWith({ where: { propertyId: BigInt(1) } });
     expect(tx.propertyRule.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ ruleType: 'SMOKERS', value: 'NO' })],
+      data: [expect.objectContaining({ ruleType: 'SMOKERS', value: 'NOT_ALLOWED' })],
     });
     expect(tx.propertyRule.createMany.mock.invocationCallOrder[0]).toBeGreaterThan(
       tx.propertyRule.deleteMany.mock.invocationCallOrder[0],
